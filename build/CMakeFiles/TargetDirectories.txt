@@ -1,0 +1,3 @@
+/home/huhu233/rm2027/Power_Rune_Auto_Aim/build/CMakeFiles/yolo_pose_demo.dir
+/home/huhu233/rm2027/Power_Rune_Auto_Aim/build/CMakeFiles/edit_cache.dir
+/home/huhu233/rm2027/Power_Rune_Auto_Aim/build/CMakeFiles/rebuild_cache.dir

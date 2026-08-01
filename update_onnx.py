@@ -1,0 +1,44 @@
+from ultralytics import YOLO
+import os
+
+MODEL_DIR = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "Model"
+)
+# 加载训练好的模型
+input_pt_name = "best.pt"   # 替换为您的 .pt 文件路径
+output_model_name = "power_rune.onnx"
+assert os.path.exists(os.path.join(MODEL_DIR, input_pt_name))
+remove_path_list = [
+    os.path.join(MODEL_DIR, output_model_name),
+    os.path.join(MODEL_DIR, output_model_name.replace(".onnx", ".pt")),
+    os.path.join(MODEL_DIR, output_model_name.replace(".onnx", ".bin")),
+    os.path.join(MODEL_DIR, output_model_name.replace(".onnx", ".xml"))
+]
+for n in remove_path_list:
+    try:
+        os.remove(n)
+    except FileNotFoundError:
+        pass
+os.rename(os.path.join(MODEL_DIR, input_pt_name), os.path.join(MODEL_DIR, output_model_name.replace(".onnx", ".pt")))
+
+model = YOLO(os.path.join(MODEL_DIR, output_model_name.replace(".onnx", ".pt"))).to("cpu")
+
+# 导出 ONNX，使用静态形状、opset=11
+success = model.export(
+    format="onnx",
+    imgsz=640,
+    half=False,
+    dynamic=False,
+    simplify=True,
+    opset=11,           # 关键：使用 opset 11
+    int8=False,
+    nms=True,          # yolo26不导出 NMS
+    agnostic_nms=False,
+    # topk_per_class=300,
+    # topk_all=300,
+    iou=0.7,
+    conf=0.25,
+    max_det=300,
+)
+
+print(f"ONNX exported to: {success}")
