@@ -4,6 +4,8 @@
 #include "InteractiveInputMode.h"
 #include "VideoInputMode.h"
 #include "CoordinateTransform.h"
+#include "YAxisFilter.h"
+
 #include <opencv2/opencv.hpp>
 #include <openvino/openvino.hpp>
 #include <iostream>
@@ -51,6 +53,9 @@ static const DistortionCoefficients distortion{0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
 static const PowerRunePoseSolver pose_solver(intrinsics, distortion);
 
 CoordinateTransform coordinate_transform;
+
+YAxisFilter y_axis_filter;
+bool y_axis_filter_inited = false;
 
 // 绘制检测结果
 static void drawResults(Mat& image, const vector<PoseDetection>& detections, float conf_threshold) {
@@ -107,11 +112,48 @@ static void drawResults(Mat& image, const vector<PoseDetection>& detections, flo
             putText(image, label, Point(20, 120),
                 FONT_HERSHEY_SIMPLEX, 1, COLOR_WHITE, 2);
 
+
             struct ArrorLine {
                 cv::Vec3f pt_s;
                 cv::Vec3f pt_e;
             };
             cv::Mat pr_world_rot_mat = coordinate_transform.eulerToRotationMatrix(pr_world_euler);
+            if (y_axis_filter_inited) {
+                y_axis_filter.initialize(pr_world_posi, pr_world_rot_mat);
+            } else {
+                y_axis_filter.update(pr_world_posi, pr_world_rot_mat);
+            }
+            cv::Vec3f filtered_pos = y_axis_filter.getPosition();
+            cv::Mat filtered_R = y_axis_filter.getRotation();
+            for (auto& [color, vec] : std::vector<std::pair<cv::Scalar, cv::Vec3f>>({
+                {{0, 255, 255}, {1.0f, 0.0f, 0.0f}},
+                {{255, 0, 255}, {0.0f, 1.0f, 0.0f}},
+                {{255, 255, 0}, {0.0f, 0.0f, 1.0f}},
+            })) {
+                ArrorLine world_al;
+                world_al.pt_s = filtered_pos;
+                cv::Mat world_vec = filtered_R * cv::Mat(vec);
+                world_al.pt_e = cv::Vec3f(
+                    filtered_pos[0] + world_vec.at<float>(0, 0),
+                    filtered_pos[1] + world_vec.at<float>(1, 0),
+                    filtered_pos[2] + world_vec.at<float>(2, 0)
+                );
+
+                ArrorLine cam_al;
+                cam_al.pt_s = coordinate_transform.worldToCam_posi(world_al.pt_s);
+                cam_al.pt_e = coordinate_transform.worldToCam_posi(world_al.pt_e);
+
+                ArrorLine pnp_al;
+                pnp_al.pt_s = coordinate_transform.camToPnp_posi(cam_al.pt_s);
+                pnp_al.pt_e = coordinate_transform.camToPnp_posi(cam_al.pt_e);
+
+                std::vector<cv::Point2f> line_2d = pose_solver.projectPoints({
+                    cv::Point3f(pnp_al.pt_s[0], pnp_al.pt_s[1], pnp_al.pt_s[2]),
+                    cv::Point3f(pnp_al.pt_e[0], pnp_al.pt_e[1], pnp_al.pt_e[2])
+                });
+
+                cv::line(image, line_2d[0], line_2d[1], color, 5);
+            }
             for (auto& [color, vec] : std::vector<std::pair<cv::Scalar, cv::Vec3f>>({
                 {{255, 0, 0}, {1.0f, 0.0f, 0.0f}},
                 {{0, 255, 0}, {0.0f, 1.0f, 0.0f}},

@@ -11,9 +11,12 @@ find_package(OpenVINO REQUIRED)
 # 查找 OpenCV
 find_package(OpenCV REQUIRED)
 
+find_package(Eigen3 REQUIRED)
+
 include_directories(
     ${PROJECT_SOURCE_DIR}/generated_code
     ${PROJECT_SOURCE_DIR}/include
+    ${EIGEN3_INCLUDE_DIR}
 )
 
 # 源文件
@@ -24,6 +27,7 @@ set(SOURCES
     src/InteractiveInputMode.cpp
     src/VideoInputMode.cpp
     src/CoordinateTransform.cpp
+    src/YAxisFilter.cpp
 )
 
 add_executable(yolo_pose_demo ${SOURCES})

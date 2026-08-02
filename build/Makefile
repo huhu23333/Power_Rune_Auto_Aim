@@ -225,6 +225,30 @@ src/VideoInputMode.cpp.s:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/yolo_pose_demo.dir/build.make CMakeFiles/yolo_pose_demo.dir/src/VideoInputMode.cpp.s
 .PHONY : src/VideoInputMode.cpp.s
 
+src/YAxisFilter.o: src/YAxisFilter.cpp.o
+.PHONY : src/YAxisFilter.o
+
+# target to build an object file
+src/YAxisFilter.cpp.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/yolo_pose_demo.dir/build.make CMakeFiles/yolo_pose_demo.dir/src/YAxisFilter.cpp.o
+.PHONY : src/YAxisFilter.cpp.o
+
+src/YAxisFilter.i: src/YAxisFilter.cpp.i
+.PHONY : src/YAxisFilter.i
+
+# target to preprocess a source file
+src/YAxisFilter.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/yolo_pose_demo.dir/build.make CMakeFiles/yolo_pose_demo.dir/src/YAxisFilter.cpp.i
+.PHONY : src/YAxisFilter.cpp.i
+
+src/YAxisFilter.s: src/YAxisFilter.cpp.s
+.PHONY : src/YAxisFilter.s
+
+# target to generate assembly for a file
+src/YAxisFilter.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/yolo_pose_demo.dir/build.make CMakeFiles/yolo_pose_demo.dir/src/YAxisFilter.cpp.s
+.PHONY : src/YAxisFilter.cpp.s
+
 src/YoloPoseInfer.o: src/YoloPoseInfer.cpp.o
 .PHONY : src/YoloPoseInfer.o
 
@@ -294,6 +318,9 @@ help:
 	@echo "... src/VideoInputMode.o"
 	@echo "... src/VideoInputMode.i"
 	@echo "... src/VideoInputMode.s"
+	@echo "... src/YAxisFilter.o"
+	@echo "... src/YAxisFilter.i"
+	@echo "... src/YAxisFilter.s"
 	@echo "... src/YoloPoseInfer.o"
 	@echo "... src/YoloPoseInfer.i"
 	@echo "... src/YoloPoseInfer.s"
