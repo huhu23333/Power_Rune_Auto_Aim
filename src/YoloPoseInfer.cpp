@@ -1,9 +1,10 @@
 #include "YoloPoseInfer.h"
 #include <iostream>
+#include <cstdio>
 
-YoloPoseInfer::YoloPoseInfer(const std::string& model_path_xml,
-                                 const std::string& model_path_bin,
-                                 const std::string& device) {
+void YoloPoseInfer::init(const std::string& model_path_xml,
+                         const std::string& model_path_bin,
+                         const std::string& device) {
     auto model = core.read_model(model_path_xml, model_path_bin);
 
     ov::preprocess::PrePostProcessor ppp(model);
@@ -24,6 +25,60 @@ YoloPoseInfer::YoloPoseInfer(const std::string& model_path_xml,
 
     std::cout << "[YoloPose] Model loaded. Input: " << compiled_model.input().get_shape()
               << ", Output: " << compiled_model.output().get_shape() << std::endl;
+}
+
+YoloPoseInfer::YoloPoseInfer(const std::string& model_path_xml,
+                               const std::string& model_path_bin,
+                               const std::string& device) {
+    init(model_path_xml, model_path_bin, device);
+}
+
+YoloPoseInfer::YoloPoseInfer(const std::string& model_path_onnx,
+                               const std::string& device) {
+    // 检查 IR 文件是否已存在
+    std::string base_path = model_path_onnx;
+    size_t dot_pos = base_path.rfind(".onnx");
+    if (dot_pos != std::string::npos)
+        base_path = base_path.substr(0, dot_pos);
+    std::string xml_path = base_path + ".xml";
+    std::string bin_path = base_path + ".bin";
+
+    bool need_convert = true;
+    FILE* f_xml = fopen(xml_path.c_str(), "r");
+    FILE* f_bin = fopen(bin_path.c_str(), "r");
+    if (f_xml && f_bin) {
+        need_convert = false;
+        std::cout << "[INFO] IR files already exist, skipping conversion." << std::endl;
+    }
+    if (f_xml) fclose(f_xml);
+    if (f_bin) fclose(f_bin);
+
+    if (need_convert) {
+        auto [xml, bin] = convertOnnxToIR(model_path_onnx);
+        xml_path = xml;
+        bin_path = bin;
+    }
+
+    init(xml_path, bin_path, device);
+}
+
+std::pair<std::string, std::string> YoloPoseInfer::convertOnnxToIR(const std::string& onnx_path) {
+    ov::Core core;
+    std::cout << "[INFO] Loading ONNX model: " << onnx_path << std::endl;
+    auto model = core.read_model(onnx_path);
+
+    std::string base_path = onnx_path;
+    size_t dot_pos = base_path.rfind(".onnx");
+    if (dot_pos != std::string::npos)
+        base_path = base_path.substr(0, dot_pos);
+    std::string xml_path = base_path + ".xml";
+    std::string bin_path = base_path + ".bin";
+
+    std::cout << "[INFO] Serializing model to IR format..." << std::endl;
+    ov::serialize(model, xml_path, bin_path);
+    std::cout << "[INFO] IR files generated: " << xml_path << ", " << bin_path << std::endl;
+
+    return {xml_path, bin_path};
 }
 
 std::vector<PoseDetection> YoloPoseInfer::infer(const cv::Mat& img, float conf_threshold) {

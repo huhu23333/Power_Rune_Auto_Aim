@@ -179,25 +179,6 @@ static string stripQuotes(const string& s) {
     return temp;
 }
 
-// ==================== ONNX → IR 转换函数 ====================
-pair<string, string> convertOnnxToIR(const string& onnx_path) {
-    ov::Core core;
-    cout << "[INFO] Loading ONNX model: " << onnx_path << endl;
-    auto model = core.read_model(onnx_path);
-
-    string base_path = onnx_path;
-    size_t dot_pos = base_path.rfind(".onnx");
-    if (dot_pos != string::npos) base_path = base_path.substr(0, dot_pos);
-    string xml_path = base_path + ".xml";
-    string bin_path = base_path + ".bin";
-
-    cout << "[INFO] Serializing model to IR format..." << endl;
-    ov::serialize(model, xml_path, bin_path);
-    cout << "[INFO] IR files generated: " << xml_path << ", " << bin_path << endl;
-
-    return {xml_path, bin_path};
-}
-
 int main(int argc, char** argv) {
     // 1. 检查 ONNX 模型是否存在
     if (FILE* f = fopen(ONNX_MODEL_PATH.c_str(), "r")) {
@@ -207,37 +188,14 @@ int main(int argc, char** argv) {
         return -1;
     }
 
-    // 2. 检查对应的 IR 文件是否存在，不存在则转换
-    string base_path = ONNX_MODEL_PATH;
-    size_t dot_pos = base_path.rfind(".onnx");
-    if (dot_pos != string::npos) base_path = base_path.substr(0, dot_pos);
-    string xml_path = base_path + ".xml";
-    string bin_path = base_path + ".bin";
-
-    bool need_convert = true;
-    FILE* f_xml = fopen(xml_path.c_str(), "r");
-    FILE* f_bin = fopen(bin_path.c_str(), "r");
-    if (f_xml && f_bin) {
-        need_convert = false;
-        cout << "[INFO] IR files already exist, skipping conversion." << endl;
-    }
-    if (f_xml) fclose(f_xml);
-    if (f_bin) fclose(f_bin);
-
-    if (need_convert) {
-        auto [xml, bin] = convertOnnxToIR(ONNX_MODEL_PATH);
-        xml_path = xml;
-        bin_path = bin;
-    }
-
-    // 3. 初始化推理器
+    // 2. 初始化推理器（自动检测并转换 IR）
     string device = "CPU";
     float conf_threshold = 0.5f;
-    YoloPoseInfer infer(xml_path, bin_path, device);
+    YoloPoseInfer infer(ONNX_MODEL_PATH, device);
     cout << "========================================" << endl;
     cout << "   YOLO-pose Image Inference Demo" << endl;
     cout << "========================================" << endl;
-    cout << "Model: " << xml_path << endl;
+    cout << "Model: " << ONNX_MODEL_PATH << endl;
     cout << "Device: " << device << endl;
     cout << "Confidence threshold: " << conf_threshold << endl;
 
