@@ -1,5 +1,5 @@
 #include "YoloPoseInfer.h"
-#include "PnPPentagonProjector.h"
+#include "PowerRunePoseSolver.h"
 #include <opencv2/opencv.hpp>
 #include <openvino/openvino.hpp>
 #include <iostream>
@@ -45,8 +45,8 @@ static const CameraIntrinsics intrinsics{
 
 static const DistortionCoefficients distortion{0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
 
-// PnP 投影器（全局单例）
-static const PnPPentagonProjector pnp_projector(intrinsics, distortion);
+// 位姿解算器（全局单例）
+static const PowerRunePoseSolver pose_solver(intrinsics, distortion);
 
 // 绘制检测结果（不画骨架连线）
 static void drawResults(Mat& image, const vector<PoseDetection>& detections, float conf_threshold) {
@@ -79,7 +79,7 @@ static void drawResults(Mat& image, const vector<PoseDetection>& detections, flo
 
         // PnP 解算物体3D位姿并投影五边形
         try {
-            pnp_projector.drawPentagon(image, det, obj_color);
+            pose_solver.estimateSinglePose(image, det, obj_color);
         } catch (const std::exception&) {
             // 忽略异常，继续下一个检测
         }
@@ -87,8 +87,13 @@ static void drawResults(Mat& image, const vector<PoseDetection>& detections, flo
 
     // 联合 PnP 解算，绘制白色五边形
     try {
-        int ret = pnp_projector.drawCombinedPentagon(image, detections);
-        std::cout << ret << std::endl;
+        CombinedPoseResult combined_pose = pose_solver.estimateCombinedPose(image, detections);
+        if (combined_pose.valid()) {
+            std::cout << "Combined pose solved successfully" << std::endl;
+            // combined_pose.rvec 和 combined_pose.tvec 可用于后续处理
+        } else {
+            std::cout << "Combined pose failed, error_code: " << combined_pose.error_code << std::endl;
+        }
     } catch (const std::exception&) {
         // 忽略异常
     }

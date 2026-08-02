@@ -20,7 +20,7 @@ include_directories(
 set(SOURCES
     src/main.cpp
     src/YoloPoseInfer.cpp
-    src/PnPPentagonProjector.cpp
+    src/PowerRunePoseSolver.cpp
 )
 
 add_executable(yolo_pose_demo ${SOURCES})

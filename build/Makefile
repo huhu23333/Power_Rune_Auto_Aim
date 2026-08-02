@@ -129,29 +129,29 @@ yolo_pose_demo/fast:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/yolo_pose_demo.dir/build.make CMakeFiles/yolo_pose_demo.dir/build
 .PHONY : yolo_pose_demo/fast
 
-src/PnPPentagonProjector.o: src/PnPPentagonProjector.cpp.o
-.PHONY : src/PnPPentagonProjector.o
+src/PowerRunePoseSolver.o: src/PowerRunePoseSolver.cpp.o
+.PHONY : src/PowerRunePoseSolver.o
 
 # target to build an object file
-src/PnPPentagonProjector.cpp.o:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/yolo_pose_demo.dir/build.make CMakeFiles/yolo_pose_demo.dir/src/PnPPentagonProjector.cpp.o
-.PHONY : src/PnPPentagonProjector.cpp.o
+src/PowerRunePoseSolver.cpp.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/yolo_pose_demo.dir/build.make CMakeFiles/yolo_pose_demo.dir/src/PowerRunePoseSolver.cpp.o
+.PHONY : src/PowerRunePoseSolver.cpp.o
 
-src/PnPPentagonProjector.i: src/PnPPentagonProjector.cpp.i
-.PHONY : src/PnPPentagonProjector.i
+src/PowerRunePoseSolver.i: src/PowerRunePoseSolver.cpp.i
+.PHONY : src/PowerRunePoseSolver.i
 
 # target to preprocess a source file
-src/PnPPentagonProjector.cpp.i:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/yolo_pose_demo.dir/build.make CMakeFiles/yolo_pose_demo.dir/src/PnPPentagonProjector.cpp.i
-.PHONY : src/PnPPentagonProjector.cpp.i
+src/PowerRunePoseSolver.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/yolo_pose_demo.dir/build.make CMakeFiles/yolo_pose_demo.dir/src/PowerRunePoseSolver.cpp.i
+.PHONY : src/PowerRunePoseSolver.cpp.i
 
-src/PnPPentagonProjector.s: src/PnPPentagonProjector.cpp.s
-.PHONY : src/PnPPentagonProjector.s
+src/PowerRunePoseSolver.s: src/PowerRunePoseSolver.cpp.s
+.PHONY : src/PowerRunePoseSolver.s
 
 # target to generate assembly for a file
-src/PnPPentagonProjector.cpp.s:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/yolo_pose_demo.dir/build.make CMakeFiles/yolo_pose_demo.dir/src/PnPPentagonProjector.cpp.s
-.PHONY : src/PnPPentagonProjector.cpp.s
+src/PowerRunePoseSolver.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/yolo_pose_demo.dir/build.make CMakeFiles/yolo_pose_demo.dir/src/PowerRunePoseSolver.cpp.s
+.PHONY : src/PowerRunePoseSolver.cpp.s
 
 src/YoloPoseInfer.o: src/YoloPoseInfer.cpp.o
 .PHONY : src/YoloPoseInfer.o
@@ -210,9 +210,9 @@ help:
 	@echo "... edit_cache"
 	@echo "... rebuild_cache"
 	@echo "... yolo_pose_demo"
-	@echo "... src/PnPPentagonProjector.o"
-	@echo "... src/PnPPentagonProjector.i"
-	@echo "... src/PnPPentagonProjector.s"
+	@echo "... src/PowerRunePoseSolver.o"
+	@echo "... src/PowerRunePoseSolver.i"
+	@echo "... src/PowerRunePoseSolver.s"
 	@echo "... src/YoloPoseInfer.o"
 	@echo "... src/YoloPoseInfer.i"
 	@echo "... src/YoloPoseInfer.s"

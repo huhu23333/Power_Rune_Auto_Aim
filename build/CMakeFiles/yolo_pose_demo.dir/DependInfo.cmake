@@ -8,7 +8,7 @@ set(CMAKE_DEPENDS_LANGUAGES
 
 # The set of dependency files which are needed:
 set(CMAKE_DEPENDS_DEPENDENCY_FILES
-  "/home/huhu233/rm2027/Power_Rune_Auto_Aim/src/PnPPentagonProjector.cpp" "CMakeFiles/yolo_pose_demo.dir/src/PnPPentagonProjector.cpp.o" "gcc" "CMakeFiles/yolo_pose_demo.dir/src/PnPPentagonProjector.cpp.o.d"
+  "/home/huhu233/rm2027/Power_Rune_Auto_Aim/src/PowerRunePoseSolver.cpp" "CMakeFiles/yolo_pose_demo.dir/src/PowerRunePoseSolver.cpp.o" "gcc" "CMakeFiles/yolo_pose_demo.dir/src/PowerRunePoseSolver.cpp.o.d"
   "/home/huhu233/rm2027/Power_Rune_Auto_Aim/src/YoloPoseInfer.cpp" "CMakeFiles/yolo_pose_demo.dir/src/YoloPoseInfer.cpp.o" "gcc" "CMakeFiles/yolo_pose_demo.dir/src/YoloPoseInfer.cpp.o.d"
   "/home/huhu233/rm2027/Power_Rune_Auto_Aim/src/main.cpp" "CMakeFiles/yolo_pose_demo.dir/src/main.cpp.o" "gcc" "CMakeFiles/yolo_pose_demo.dir/src/main.cpp.o.d"
   )

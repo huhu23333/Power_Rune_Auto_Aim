@@ -1,12 +1,12 @@
-#include "PnPPentagonProjector.h"
+#include "PowerRunePoseSolver.h"
 #include "world_keypoints.hpp"
 #include <cmath>
 #include <stdexcept>
 #include <algorithm>
 #include <limits>
 
-PnPPentagonProjector::PnPPentagonProjector(const CameraIntrinsics& intrinsics,
-                                           const DistortionCoefficients& distortion)
+PowerRunePoseSolver::PowerRunePoseSolver(const CameraIntrinsics& intrinsics,
+                                         const DistortionCoefficients& distortion)
     : intrinsics_(intrinsics)
     , distortion_(distortion)
     , pentagon_local_(generatePentagonPoints())
@@ -21,7 +21,7 @@ PnPPentagonProjector::PnPPentagonProjector(const CameraIntrinsics& intrinsics,
         distortion_.p2, distortion_.k3);
 }
 
-std::vector<cv::Point3f> PnPPentagonProjector::generatePentagonPoints() {
+std::vector<cv::Point3f> PowerRunePoseSolver::generatePentagonPoints() {
     constexpr float PI = 3.14159265358979323846f;
     constexpr float radius = 0.6996f;
     constexpr float angle_step = 2.0f * PI / 5.0f;
@@ -34,9 +34,9 @@ std::vector<cv::Point3f> PnPPentagonProjector::generatePentagonPoints() {
 }
 
 // Rodrigues: v 绕单位轴 axis 旋转 angle 弧度
-cv::Vec3f PnPPentagonProjector::rotateVector(const cv::Vec3f& v,
-                                             const cv::Vec3f& axis,
-                                             float angle) {
+cv::Vec3f PowerRunePoseSolver::rotateVector(const cv::Vec3f& v,
+                                            const cv::Vec3f& axis,
+                                            float angle) {
     float c = std::cos(angle);
     float s = std::sin(angle);
     float dot = axis.dot(v);
@@ -45,8 +45,8 @@ cv::Vec3f PnPPentagonProjector::rotateVector(const cv::Vec3f& v,
 }
 
 // 将 v 投影到以 normal(单位向量) 为法向的平面上，结果归一化
-cv::Vec3f PnPPentagonProjector::projectToPlane(const cv::Vec3f& v,
-                                               const cv::Vec3f& normal) {
+cv::Vec3f PowerRunePoseSolver::projectToPlane(const cv::Vec3f& v,
+                                              const cv::Vec3f& normal) {
     // v - (v·n)*n  投影到法平面
     cv::Vec3f proj = v - normal * normal.dot(v);
     float norm_val = std::sqrt(proj.dot(proj));
@@ -56,7 +56,7 @@ cv::Vec3f PnPPentagonProjector::projectToPlane(const cv::Vec3f& v,
     return proj / norm_val;
 }
 
-cv::Vec3f PnPPentagonProjector::getObjectZAxis(const cv::Mat& rvec) {
+cv::Vec3f PowerRunePoseSolver::getObjectZAxis(const cv::Mat& rvec) {
     // 物体局部坐标系的 z 轴是 (0,0,1)，通过 Rodrigues 变换到相机坐标系
     cv::Vec3f z_local(0, 0, 1);
     cv::Vec3f rvec_vec(rvec.at<double>(0), rvec.at<double>(1), rvec.at<double>(2));
@@ -68,7 +68,7 @@ cv::Vec3f PnPPentagonProjector::getObjectZAxis(const cv::Mat& rvec) {
     return rotateVector(z_local, axis, angle);
 }
 
-cv::Vec3f PnPPentagonProjector::getObjectNegYAxis(const cv::Mat& rvec) {
+cv::Vec3f PowerRunePoseSolver::getObjectNegYAxis(const cv::Mat& rvec) {
     // 物体局部坐标系的 -y 轴是 (0,-1,0)，通过 Rodrigues 变换到相机坐标系
     cv::Vec3f ny_local(0, -1, 0);
     cv::Vec3f rvec_vec(rvec.at<double>(0), rvec.at<double>(1), rvec.at<double>(2));
@@ -80,15 +80,15 @@ cv::Vec3f PnPPentagonProjector::getObjectNegYAxis(const cv::Mat& rvec) {
     return rotateVector(ny_local, axis, angle);
 }
 
-cv::Point3f PnPPentagonProjector::rotateAroundZ(const cv::Point3f& pt, float angle) {
+cv::Point3f PowerRunePoseSolver::rotateAroundZ(const cv::Point3f& pt, float angle) {
     float c = std::cos(angle);
     float s = std::sin(angle);
     return cv::Point3f(pt.x * c - pt.y * s, pt.x * s + pt.y * c, pt.z);
 }
 
-void PnPPentagonProjector::drawPentagon(cv::Mat& image,
-                                        const PoseDetection& det,
-                                        const cv::Scalar& color) const
+void PowerRunePoseSolver::estimateSinglePose(cv::Mat& image,
+                                             const PoseDetection& det,
+                                             const cv::Scalar& color) const
 {
     // 将关键点转为 Point2f 向量 (只取 x, y)
     std::vector<cv::Point2f> all_kpts_2d;
@@ -138,11 +138,12 @@ void PnPPentagonProjector::drawPentagon(cv::Mat& image,
     }
 }
 
-int PnPPentagonProjector::drawCombinedPentagon(
+CombinedPoseResult PowerRunePoseSolver::estimateCombinedPose(
     cv::Mat& image,
     const std::vector<PoseDetection>& detections) const
 {
     constexpr float PI = 3.14159265358979323846f;
+    CombinedPoseResult result;
 
     // ---------- 步骤 1: 对每个物体独立做 IPPE PnP 获取 rvec/tvec ----------
     struct ObjectInfo {
@@ -197,22 +198,26 @@ int PnPPentagonProjector::drawCombinedPentagon(
         info.rot_dir = cv::Vec3f(0, 0, 0);  // 稍后填充
         info.rotation_count = 0;
         objs.push_back(info);
-
-// printf("%f %f %f\n", info.z_axis[0], info.z_axis[1], info.z_axis[2]);
     }
 
-    if (objs.empty()) return 1;
+    if (objs.empty()) {
+        result.error_code = 1;
+        return result;
+    }
 
-    // ---------- 步骤 1: 轴向量 = 所有物体 z 轴的平均 ----------
+    // ---------- 步骤 2: 轴向量 = 所有物体 z 轴的平均 ----------
     cv::Vec3f axis_vector(0, 0, 0);
     for (const auto& obj : objs) {
         axis_vector += obj.z_axis;
     }
     float len = std::sqrt(axis_vector.dot(axis_vector));
-    if (len < 1e-12f) return 2;
+    if (len < 1e-12f) {
+        result.error_code = 2;
+        return result;
+    }
     axis_vector /= len;  // 单位化
 
-    // ---------- 步骤 2: 物体旋转方向向量 = -y 投影到轴法平面并归一化 ----------
+    // ---------- 步骤 3: 物体旋转方向向量 = -y 投影到轴法平面并归一化 ----------
     for (auto& obj : objs) {
         cv::Vec3f neg_y = getObjectNegYAxis(obj.rvec);
         obj.rot_dir = projectToPlane(neg_y, axis_vector);
@@ -222,14 +227,12 @@ int PnPPentagonProjector::drawCombinedPentagon(
         }
     }
 
-    // ---------- 步骤 3: 相机旋转方向向量 = 相机 -y 投影到轴法平面并归一化 ----------
+    // ---------- 步骤 4: 相机旋转方向向量 = 相机 -y 投影到轴法平面并归一化 ----------
     // 相机坐标系中 -y 是 (0, -1, 0)
     cv::Vec3f cam_neg_y(0, -1, 0);
     cv::Vec3f cam_rot_dir = projectToPlane(cam_neg_y, axis_vector);
 
-    // ---------- 步骤 4-6: 在相机方向附近优化初始参考方向 ----------
-    // 在相机旋转方向 ±π/5 范围内搜索最佳偏移角，使得各物体到最近参考方向的
-    // 加权角度平方和最小。
+    // ---------- 步骤 5-7: 在相机方向附近优化初始参考方向 ----------
     float step_angle = 2.0f * PI / 5.0f;
 
     // 权重数组，使用每个物体的边界框面积
@@ -265,7 +268,6 @@ int PnPPentagonProjector::drawCombinedPentagon(
             float closest_angle = std::numeric_limits<float>::max();
             for (int k = 0; k < 5; ++k) {
                 float dot_val = objs[i].rot_dir.dot(ref_dirs[k]);
-                // 夹紧到 [-1, 1] 避免数值误差
                 if (dot_val >  1.0f) dot_val =  1.0f;
                 if (dot_val < -1.0f) dot_val = -1.0f;
                 float angle = std::acos(dot_val);
@@ -305,7 +307,7 @@ int PnPPentagonProjector::drawCombinedPentagon(
         obj.rotation_count = best_rot;
     }
 
-    // ---------- 步骤 7: 构造全体 3D 坐标和 2D 坐标 ----------
+    // ---------- 步骤 8: 构造全体 3D 坐标和 2D 坐标 ----------
     std::vector<cv::Point3f> all_world_pts;
     std::vector<cv::Point2f> all_image_pts;
 
@@ -314,16 +316,18 @@ int PnPPentagonProjector::drawCombinedPentagon(
         const auto& world_kps = *obj.world_keypoints;
 
         for (size_t j = 0; j < obj.image_keypoints.size(); ++j) {
-            // 3D 点绕 z 轴旋转 rot_angle
             cv::Point3f rotated_pt = rotateAroundZ(world_kps[j], rot_angle);
             all_world_pts.push_back(rotated_pt);
             all_image_pts.push_back(obj.image_keypoints[j]);
         }
     }
 
-    if (all_world_pts.size() < 4) return 4;
+    if (all_world_pts.size() < 4) {
+        result.error_code = 4;
+        return result;
+    }
 
-    // ---------- 步骤 8: 联合 PnP 解算（不使用 IPPE）----------
+    // ---------- 步骤 9: 联合 PnP 解算（不使用 IPPE）----------
     cv::Mat rvec_combined, tvec_combined;
     bool pnp_ok = cv::solvePnP(
         all_world_pts,
@@ -332,7 +336,15 @@ int PnPPentagonProjector::drawCombinedPentagon(
         rvec_combined, tvec_combined,
         false, cv::SOLVEPNP_ITERATIVE);
 
-    if (!pnp_ok) return 5;
+    if (!pnp_ok) {
+        result.error_code = 5;
+        return result;
+    }
+
+    // 保存联合位姿到返回值
+    result.rvec = rvec_combined;
+    result.tvec = tvec_combined;
+    result.error_code = 0;
 
     // 投影局部五边形到图像，白色绘制
     std::vector<cv::Point2f> projected_pentagon;
@@ -356,5 +368,5 @@ int PnPPentagonProjector::drawCombinedPentagon(
         cv::circle(image, center_proj[0], 7, white, -1);
     }
 
-    return 0;
+    return result;
 }

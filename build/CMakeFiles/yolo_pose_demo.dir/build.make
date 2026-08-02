@@ -97,32 +97,32 @@ CMakeFiles/yolo_pose_demo.dir/src/YoloPoseInfer.cpp.s: cmake_force
 	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green "Compiling CXX source to assembly CMakeFiles/yolo_pose_demo.dir/src/YoloPoseInfer.cpp.s"
 	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /home/huhu233/rm2027/Power_Rune_Auto_Aim/src/YoloPoseInfer.cpp -o CMakeFiles/yolo_pose_demo.dir/src/YoloPoseInfer.cpp.s
 
-CMakeFiles/yolo_pose_demo.dir/src/PnPPentagonProjector.cpp.o: CMakeFiles/yolo_pose_demo.dir/flags.make
-CMakeFiles/yolo_pose_demo.dir/src/PnPPentagonProjector.cpp.o: ../src/PnPPentagonProjector.cpp
-CMakeFiles/yolo_pose_demo.dir/src/PnPPentagonProjector.cpp.o: CMakeFiles/yolo_pose_demo.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/huhu233/rm2027/Power_Rune_Auto_Aim/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_3) "Building CXX object CMakeFiles/yolo_pose_demo.dir/src/PnPPentagonProjector.cpp.o"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/yolo_pose_demo.dir/src/PnPPentagonProjector.cpp.o -MF CMakeFiles/yolo_pose_demo.dir/src/PnPPentagonProjector.cpp.o.d -o CMakeFiles/yolo_pose_demo.dir/src/PnPPentagonProjector.cpp.o -c /home/huhu233/rm2027/Power_Rune_Auto_Aim/src/PnPPentagonProjector.cpp
+CMakeFiles/yolo_pose_demo.dir/src/PowerRunePoseSolver.cpp.o: CMakeFiles/yolo_pose_demo.dir/flags.make
+CMakeFiles/yolo_pose_demo.dir/src/PowerRunePoseSolver.cpp.o: ../src/PowerRunePoseSolver.cpp
+CMakeFiles/yolo_pose_demo.dir/src/PowerRunePoseSolver.cpp.o: CMakeFiles/yolo_pose_demo.dir/compiler_depend.ts
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/huhu233/rm2027/Power_Rune_Auto_Aim/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_3) "Building CXX object CMakeFiles/yolo_pose_demo.dir/src/PowerRunePoseSolver.cpp.o"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/yolo_pose_demo.dir/src/PowerRunePoseSolver.cpp.o -MF CMakeFiles/yolo_pose_demo.dir/src/PowerRunePoseSolver.cpp.o.d -o CMakeFiles/yolo_pose_demo.dir/src/PowerRunePoseSolver.cpp.o -c /home/huhu233/rm2027/Power_Rune_Auto_Aim/src/PowerRunePoseSolver.cpp
 
-CMakeFiles/yolo_pose_demo.dir/src/PnPPentagonProjector.cpp.i: cmake_force
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green "Preprocessing CXX source to CMakeFiles/yolo_pose_demo.dir/src/PnPPentagonProjector.cpp.i"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /home/huhu233/rm2027/Power_Rune_Auto_Aim/src/PnPPentagonProjector.cpp > CMakeFiles/yolo_pose_demo.dir/src/PnPPentagonProjector.cpp.i
+CMakeFiles/yolo_pose_demo.dir/src/PowerRunePoseSolver.cpp.i: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green "Preprocessing CXX source to CMakeFiles/yolo_pose_demo.dir/src/PowerRunePoseSolver.cpp.i"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /home/huhu233/rm2027/Power_Rune_Auto_Aim/src/PowerRunePoseSolver.cpp > CMakeFiles/yolo_pose_demo.dir/src/PowerRunePoseSolver.cpp.i
 
-CMakeFiles/yolo_pose_demo.dir/src/PnPPentagonProjector.cpp.s: cmake_force
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green "Compiling CXX source to assembly CMakeFiles/yolo_pose_demo.dir/src/PnPPentagonProjector.cpp.s"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /home/huhu233/rm2027/Power_Rune_Auto_Aim/src/PnPPentagonProjector.cpp -o CMakeFiles/yolo_pose_demo.dir/src/PnPPentagonProjector.cpp.s
+CMakeFiles/yolo_pose_demo.dir/src/PowerRunePoseSolver.cpp.s: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green "Compiling CXX source to assembly CMakeFiles/yolo_pose_demo.dir/src/PowerRunePoseSolver.cpp.s"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /home/huhu233/rm2027/Power_Rune_Auto_Aim/src/PowerRunePoseSolver.cpp -o CMakeFiles/yolo_pose_demo.dir/src/PowerRunePoseSolver.cpp.s
 
 # Object files for target yolo_pose_demo
 yolo_pose_demo_OBJECTS = \
 "CMakeFiles/yolo_pose_demo.dir/src/main.cpp.o" \
 "CMakeFiles/yolo_pose_demo.dir/src/YoloPoseInfer.cpp.o" \
-"CMakeFiles/yolo_pose_demo.dir/src/PnPPentagonProjector.cpp.o"
+"CMakeFiles/yolo_pose_demo.dir/src/PowerRunePoseSolver.cpp.o"
 
 # External object files for target yolo_pose_demo
 yolo_pose_demo_EXTERNAL_OBJECTS =
 
 yolo_pose_demo: CMakeFiles/yolo_pose_demo.dir/src/main.cpp.o
 yolo_pose_demo: CMakeFiles/yolo_pose_demo.dir/src/YoloPoseInfer.cpp.o
-yolo_pose_demo: CMakeFiles/yolo_pose_demo.dir/src/PnPPentagonProjector.cpp.o
+yolo_pose_demo: CMakeFiles/yolo_pose_demo.dir/src/PowerRunePoseSolver.cpp.o
 yolo_pose_demo: CMakeFiles/yolo_pose_demo.dir/build.make
 yolo_pose_demo: /usr/lib/x86_64-linux-gnu/libopencv_stitching.so.4.5.4d
 yolo_pose_demo: /usr/lib/x86_64-linux-gnu/libopencv_alphamat.so.4.5.4d

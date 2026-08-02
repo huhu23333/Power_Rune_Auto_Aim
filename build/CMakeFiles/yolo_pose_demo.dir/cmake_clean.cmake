@@ -1,6 +1,6 @@
 file(REMOVE_RECURSE
-  "CMakeFiles/yolo_pose_demo.dir/src/PnPPentagonProjector.cpp.o"
-  "CMakeFiles/yolo_pose_demo.dir/src/PnPPentagonProjector.cpp.o.d"
+  "CMakeFiles/yolo_pose_demo.dir/src/PowerRunePoseSolver.cpp.o"
+  "CMakeFiles/yolo_pose_demo.dir/src/PowerRunePoseSolver.cpp.o.d"
   "CMakeFiles/yolo_pose_demo.dir/src/YoloPoseInfer.cpp.o"
   "CMakeFiles/yolo_pose_demo.dir/src/YoloPoseInfer.cpp.o.d"
   "CMakeFiles/yolo_pose_demo.dir/src/main.cpp.o"

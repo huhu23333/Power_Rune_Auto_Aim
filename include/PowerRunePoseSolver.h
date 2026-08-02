@@ -1,5 +1,5 @@
-#ifndef PNP_PENTAGON_PROJECTOR_H
-#define PNP_PENTAGON_PROJECTOR_H
+#ifndef POWER_RUNE_POSE_SOLVER_H
+#define POWER_RUNE_POSE_SOLVER_H
 
 #include <opencv2/opencv.hpp>
 #include <vector>
@@ -14,18 +14,29 @@ struct DistortionCoefficients {
     float k1, k2, p1, p2, k3;
 };
 
-class PnPPentagonProjector {
+// 联合位姿解算结果
+struct CombinedPoseResult {
+    cv::Mat rvec;   // 联合解算的旋转向量
+    cv::Mat tvec;   // 联合解算的平移向量
+    int error_code; // 0 表示成功，非零表示失败类型
+
+    CombinedPoseResult() : error_code(1) {}
+    bool valid() const { return error_code == 0; }
+};
+
+class PowerRunePoseSolver {
 public:
-    PnPPentagonProjector(const CameraIntrinsics& intrinsics,
-                         const DistortionCoefficients& distortion);
+    PowerRunePoseSolver(const CameraIntrinsics& intrinsics,
+                        const DistortionCoefficients& distortion);
 
-    // 对单个检测结果执行 PnP 解算并绘制五边形投影
-    void drawPentagon(cv::Mat& image, const PoseDetection& det,
-                      const cv::Scalar& color) const;
+    // 对单个检测结果执行 PnP 位姿解算并绘制五边形投影
+    void estimateSinglePose(cv::Mat& image, const PoseDetection& det,
+                            const cv::Scalar& color) const;
 
-    // 对所有检测结果执行联合 PnP 解算并绘制白色五边形投影
-    int drawCombinedPentagon(cv::Mat& image,
-                              const std::vector<PoseDetection>& detections) const;
+    // 对所有检测结果执行联合 PnP 位姿解算，返回联合位姿并绘制白色五边形投影
+    CombinedPoseResult estimateCombinedPose(
+        cv::Mat& image,
+        const std::vector<PoseDetection>& detections) const;
 
 private:
     CameraIntrinsics intrinsics_;
@@ -52,4 +63,4 @@ private:
     static cv::Point3f rotateAroundZ(const cv::Point3f& pt, float angle);
 };
 
-#endif // PNP_PENTAGON_PROJECTOR_H
+#endif // POWER_RUNE_POSE_SOLVER_H
