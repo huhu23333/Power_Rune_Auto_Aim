@@ -82,9 +82,11 @@ static void drawResults(Mat& image, const vector<PoseDetection>& detections, flo
             circle(image, Point2f(kpt.x, kpt.y), 2, COLOR_BLACK, 1);
         }
 
-        try {
-            pose_solver.estimateSinglePose(image, det, obj_color);
-        } catch (const exception&) {}
+        // if (det.class_id % 4 != 0) {
+        //     try {
+        //         pose_solver.estimateSinglePose(image, det, obj_color);
+        //     } catch (const exception&) {}
+        // }
     }
 
     try {
@@ -123,7 +125,7 @@ int main(int argc, char** argv) {
     }
 
     // 2. 初始化推理器
-    string device = "CPU";
+    string device = "GPU";
     float conf_threshold = 0.5f;
     YoloPoseInfer infer(ONNX_MODEL_PATH, device);
     cout << "========================================" << endl;

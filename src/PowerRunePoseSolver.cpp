@@ -379,12 +379,26 @@ CombinedPoseResult PowerRunePoseSolver::estimateCombinedPose(
 
     // ---------- 步骤 9: 联合 PnP 解算（不使用 IPPE）----------
     cv::Mat rvec_combined, tvec_combined;
+
+    // 1. 使用 EPNP 获取初始估计（快速非迭代）
     bool pnp_ok = cv::solvePnP(
-        all_world_pts,
-        all_image_pts,
+        all_world_pts, all_image_pts,
         camera_matrix_, dist_coeffs_,
         rvec_combined, tvec_combined,
-        false, cv::SOLVEPNP_ITERATIVE);
+        false,                         // useExtrinsicGuess = false
+        cv::SOLVEPNP_EPNP
+    );
+
+    if (pnp_ok) {
+        // 2. 以 EPNP 的结果作为初始值，进行迭代精炼
+        pnp_ok = cv::solvePnP(
+            all_world_pts, all_image_pts,
+            camera_matrix_, dist_coeffs_,
+            rvec_combined, tvec_combined,
+            true,                            // useExtrinsicGuess = true，使用传入的初值
+            cv::SOLVEPNP_ITERATIVE
+        );
+    }
 
     if (!pnp_ok) {
         result.error_code = 5;
