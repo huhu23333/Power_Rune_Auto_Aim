@@ -8,6 +8,7 @@ set(CMAKE_DEPENDS_LANGUAGES
 
 # The set of dependency files which are needed:
 set(CMAKE_DEPENDS_DEPENDENCY_FILES
+  "/home/huhu233/rm2027/Power_Rune_Auto_Aim/src/CoordinateTransform.cpp" "CMakeFiles/yolo_pose_demo.dir/src/CoordinateTransform.cpp.o" "gcc" "CMakeFiles/yolo_pose_demo.dir/src/CoordinateTransform.cpp.o.d"
   "/home/huhu233/rm2027/Power_Rune_Auto_Aim/src/InteractiveInputMode.cpp" "CMakeFiles/yolo_pose_demo.dir/src/InteractiveInputMode.cpp.o" "gcc" "CMakeFiles/yolo_pose_demo.dir/src/InteractiveInputMode.cpp.o.d"
   "/home/huhu233/rm2027/Power_Rune_Auto_Aim/src/PowerRunePoseSolver.cpp" "CMakeFiles/yolo_pose_demo.dir/src/PowerRunePoseSolver.cpp.o" "gcc" "CMakeFiles/yolo_pose_demo.dir/src/PowerRunePoseSolver.cpp.o.d"
   "/home/huhu233/rm2027/Power_Rune_Auto_Aim/src/VideoInputMode.cpp" "CMakeFiles/yolo_pose_demo.dir/src/VideoInputMode.cpp.o" "gcc" "CMakeFiles/yolo_pose_demo.dir/src/VideoInputMode.cpp.o.d"

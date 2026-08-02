@@ -129,6 +129,30 @@ yolo_pose_demo/fast:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/yolo_pose_demo.dir/build.make CMakeFiles/yolo_pose_demo.dir/build
 .PHONY : yolo_pose_demo/fast
 
+src/CoordinateTransform.o: src/CoordinateTransform.cpp.o
+.PHONY : src/CoordinateTransform.o
+
+# target to build an object file
+src/CoordinateTransform.cpp.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/yolo_pose_demo.dir/build.make CMakeFiles/yolo_pose_demo.dir/src/CoordinateTransform.cpp.o
+.PHONY : src/CoordinateTransform.cpp.o
+
+src/CoordinateTransform.i: src/CoordinateTransform.cpp.i
+.PHONY : src/CoordinateTransform.i
+
+# target to preprocess a source file
+src/CoordinateTransform.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/yolo_pose_demo.dir/build.make CMakeFiles/yolo_pose_demo.dir/src/CoordinateTransform.cpp.i
+.PHONY : src/CoordinateTransform.cpp.i
+
+src/CoordinateTransform.s: src/CoordinateTransform.cpp.s
+.PHONY : src/CoordinateTransform.s
+
+# target to generate assembly for a file
+src/CoordinateTransform.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/yolo_pose_demo.dir/build.make CMakeFiles/yolo_pose_demo.dir/src/CoordinateTransform.cpp.s
+.PHONY : src/CoordinateTransform.cpp.s
+
 src/InteractiveInputMode.o: src/InteractiveInputMode.cpp.o
 .PHONY : src/InteractiveInputMode.o
 
@@ -258,6 +282,9 @@ help:
 	@echo "... edit_cache"
 	@echo "... rebuild_cache"
 	@echo "... yolo_pose_demo"
+	@echo "... src/CoordinateTransform.o"
+	@echo "... src/CoordinateTransform.i"
+	@echo "... src/CoordinateTransform.s"
 	@echo "... src/InteractiveInputMode.o"
 	@echo "... src/InteractiveInputMode.i"
 	@echo "... src/InteractiveInputMode.s"

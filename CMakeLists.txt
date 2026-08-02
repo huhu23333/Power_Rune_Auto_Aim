@@ -23,6 +23,7 @@ set(SOURCES
     src/PowerRunePoseSolver.cpp
     src/InteractiveInputMode.cpp
     src/VideoInputMode.cpp
+    src/CoordinateTransform.cpp
 )
 
 add_executable(yolo_pose_demo ${SOURCES})

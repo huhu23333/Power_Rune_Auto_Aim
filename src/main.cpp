@@ -3,6 +3,7 @@
 #include "IInputMode.h"
 #include "InteractiveInputMode.h"
 #include "VideoInputMode.h"
+#include "CoordinateTransform.h"
 #include <opencv2/opencv.hpp>
 #include <openvino/openvino.hpp>
 #include <iostream>
@@ -52,6 +53,8 @@ static const DistortionCoefficients distortion{0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
 // 位姿解算器（全局单例）
 static const PowerRunePoseSolver pose_solver(intrinsics, distortion);
 
+CoordinateTransform coordinate_transform;
+
 // 绘制检测结果
 static void drawResults(Mat& image, const vector<PoseDetection>& detections, float conf_threshold) {
     int obj_index = 0;
@@ -93,6 +96,20 @@ static void drawResults(Mat& image, const vector<PoseDetection>& detections, flo
         CombinedPoseResult combined_pose = pose_solver.estimateCombinedPose(image, detections);
         if (combined_pose.valid()) {
             cout << "Combined pose solved successfully" << endl;
+            auto pr_pnp_posi = coordinate_transform.pnpTvecToPosi(combined_pose.tvec);
+            auto pr_cam_posi = coordinate_transform.pnpToCam_posi(pr_pnp_posi);
+            auto pr_world_posi = coordinate_transform.camToWorld_posi(pr_cam_posi);
+
+            auto pr_cam_euler = coordinate_transform.pnpRvecToEuler(combined_pose.rvec);
+            auto pr_world_euler = coordinate_transform.camToWorld_euler(pr_cam_euler);
+
+            string label = format("%.3f   %.3f   %.3f", pr_world_posi[0], pr_world_posi[1], pr_world_posi[2]);
+            putText(image, label, Point(20, 80),
+                FONT_HERSHEY_SIMPLEX, 1, COLOR_WHITE, 2);
+            label = format("%.3f   %.3f   %.3f", pr_world_euler[0], pr_world_euler[1], pr_world_euler[2]);
+            putText(image, label, Point(20, 120),
+                FONT_HERSHEY_SIMPLEX, 1, COLOR_WHITE, 2);
+
         } else {
             cout << "Combined pose failed, error_code: " << combined_pose.error_code << endl;
         }
@@ -156,6 +173,9 @@ int main(int argc, char** argv) {
     Mat frame;
     while (input_mode->getNextFrame(frame)) {
         if (frame.empty()) continue;
+
+        coordinate_transform.updateCamOrientation(0.0f, 0.0f, 0.0f);
+        coordinate_transform.updateCamPosition(0.0f, 0.0f, 0.0f);
 
         auto start = chrono::steady_clock::now();
         vector<PoseDetection> detections = infer.infer(frame, conf_threshold);

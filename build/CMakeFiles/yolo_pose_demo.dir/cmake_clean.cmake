@@ -1,4 +1,6 @@
 file(REMOVE_RECURSE
+  "CMakeFiles/yolo_pose_demo.dir/src/CoordinateTransform.cpp.o"
+  "CMakeFiles/yolo_pose_demo.dir/src/CoordinateTransform.cpp.o.d"
   "CMakeFiles/yolo_pose_demo.dir/src/InteractiveInputMode.cpp.o"
   "CMakeFiles/yolo_pose_demo.dir/src/InteractiveInputMode.cpp.o.d"
   "CMakeFiles/yolo_pose_demo.dir/src/PowerRunePoseSolver.cpp.o"
