@@ -93,12 +93,12 @@ static void drawResults(Mat& image, const vector<PoseDetection>& detections, flo
         CombinedPoseResult combined_pose = pose_solver.estimateCombinedPose(image, detections);
         if (combined_pose.valid()) {
             cout << "Combined pose solved successfully" << endl;
-            auto pr_pnp_posi = coordinate_transform.pnpTvecToPosi(combined_pose.tvec);
-            auto pr_cam_posi = coordinate_transform.pnpToCam_posi(pr_pnp_posi);
-            auto pr_world_posi = coordinate_transform.camToWorld_posi(pr_cam_posi);
+            cv::Vec3f pr_pnp_posi = coordinate_transform.pnpTvecToPosi(combined_pose.tvec);
+            cv::Vec3f pr_cam_posi = coordinate_transform.pnpToCam_posi(pr_pnp_posi);
+            cv::Vec3f pr_world_posi = coordinate_transform.camToWorld_posi(pr_cam_posi);
 
-            auto pr_cam_euler = coordinate_transform.pnpRvecToEuler(combined_pose.rvec);
-            auto pr_world_euler = coordinate_transform.camToWorld_euler(pr_cam_euler);
+            cv::Vec3f pr_cam_euler = coordinate_transform.pnpRvecToEuler(combined_pose.rvec);
+            cv::Vec3f pr_world_euler = coordinate_transform.camToWorld_euler(pr_cam_euler);
 
             string label = format("%.3f   %.3f   %.3f", pr_world_posi[0], pr_world_posi[1], pr_world_posi[2]);
             putText(image, label, Point(20, 80),
@@ -108,24 +108,23 @@ static void drawResults(Mat& image, const vector<PoseDetection>& detections, flo
                 FONT_HERSHEY_SIMPLEX, 1, COLOR_WHITE, 2);
 
             struct ArrorLine {
-                std::vector<float> pt_s;
-                std::vector<float> pt_e;
+                cv::Vec3f pt_s;
+                cv::Vec3f pt_e;
             };
-            std::vector<std::vector<float>> pr_world_rot_mat = coordinate_transform.eulerToRotationMatrix(pr_world_euler);
-            std::vector<ArrorLine> arror_lines;
-            for (auto& [color, vec] : std::vector<std::pair<cv::Scalar, std::vector<float>>>({
+            cv::Mat pr_world_rot_mat = coordinate_transform.eulerToRotationMatrix(pr_world_euler);
+            for (auto& [color, vec] : std::vector<std::pair<cv::Scalar, cv::Vec3f>>({
                 {{255, 0, 0}, {1.0f, 0.0f, 0.0f}},
                 {{0, 255, 0}, {0.0f, 1.0f, 0.0f}},
                 {{0, 0, 255}, {0.0f, 0.0f, 1.0f}},
             })) {
                 ArrorLine world_al;
                 world_al.pt_s = pr_world_posi;
-                auto world_vec = coordinate_transform.multiplyMatrixAndVector(pr_world_rot_mat, vec);
-                world_al.pt_e = {
-                    pr_world_posi[0] + world_vec[0],
-                    pr_world_posi[1] + world_vec[1],
-                    pr_world_posi[2] + world_vec[2]
-                };
+                cv::Mat world_vec = pr_world_rot_mat * cv::Mat(vec);
+                world_al.pt_e = cv::Vec3f(
+                    pr_world_posi[0] + world_vec.at<float>(0, 0),
+                    pr_world_posi[1] + world_vec.at<float>(1, 0),
+                    pr_world_posi[2] + world_vec.at<float>(2, 0)
+                );
 
                 ArrorLine cam_al;
                 cam_al.pt_s = coordinate_transform.worldToCam_posi(world_al.pt_s);
@@ -136,8 +135,8 @@ static void drawResults(Mat& image, const vector<PoseDetection>& detections, flo
                 pnp_al.pt_e = coordinate_transform.camToPnp_posi(cam_al.pt_e);
 
                 std::vector<cv::Point2f> line_2d = pose_solver.projectPoints({
-                    {pnp_al.pt_s[0], pnp_al.pt_s[1], pnp_al.pt_s[2]},
-                    {pnp_al.pt_e[0], pnp_al.pt_e[1], pnp_al.pt_e[2]}
+                    cv::Point3f(pnp_al.pt_s[0], pnp_al.pt_s[1], pnp_al.pt_s[2]),
+                    cv::Point3f(pnp_al.pt_e[0], pnp_al.pt_e[1], pnp_al.pt_e[2])
                 });
 
                 cv::line(image, line_2d[0], line_2d[1], color, 2);
