@@ -434,3 +434,14 @@ CombinedPoseResult PowerRunePoseSolver::estimateCombinedPose(
 
     return result;
 }
+
+std::vector<cv::Point2f> PowerRunePoseSolver::projectPoints(std::vector<cv::Point3f> pnp_points_3d) const {
+    std::vector<cv::Point2f> result;
+    cv::Mat rvec = cv::Mat::zeros(3, 1, CV_64F);
+    cv::Mat tvec = cv::Mat::zeros(3, 1, CV_64F);
+    cv::projectPoints(pnp_points_3d, rvec, tvec,
+                      camera_matrix_, dist_coeffs_,
+                      result);
+    
+    return result;
+}

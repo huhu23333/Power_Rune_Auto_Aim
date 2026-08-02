@@ -38,6 +38,8 @@ public:
         cv::Mat& image,
         const std::vector<PoseDetection>& detections) const;
 
+    std::vector<cv::Point2f> projectPoints(std::vector<cv::Point3f> pnp_points_3d) const;
+
 private:
     CameraIntrinsics intrinsics_;
     DistortionCoefficients distortion_;

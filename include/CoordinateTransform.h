@@ -53,6 +53,18 @@ public:
         return worldToCam_euler(euler_world[0], euler_world[1], euler_world[2]);
     };
 
+    // 添加辅助函数
+    std::vector<std::vector<float>> multiplyMatrixAndMatrix(
+        const std::vector<std::vector<float>>& A, 
+        const std::vector<std::vector<float>>& B);
+
+    std::vector<float> multiplyMatrixAndVector(
+        const std::vector<std::vector<float>>& A, 
+        const std::vector<float>& v);
+
+    std::vector<std::vector<float>> transposeMatrix(
+        const std::vector<std::vector<float>>& A);
+
 private:
     float camera_yaw;
     float camera_pitch;
@@ -61,10 +73,6 @@ private:
     float camera_y;
     float camera_z;
     
-    // 添加辅助函数
-    std::vector<std::vector<float>> multiplyMatrixAndMatrix(
-        const std::vector<std::vector<float>>& A, 
-        const std::vector<std::vector<float>>& B);
 };
 
 #endif // COORDINATE_TRANSFORMATION_H

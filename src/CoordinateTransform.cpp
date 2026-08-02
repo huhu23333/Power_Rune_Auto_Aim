@@ -123,13 +123,7 @@ std::vector<float> CoordinateTransform::camToWorld_posi(float x_cam, float y_cam
     // 使用旋转矩阵方法
     auto R = eulerToRotationMatrix(camera_yaw, camera_pitch, camera_roll);
     std::vector<float> v = {x_cam, y_cam, z_cam};
-    std::vector<float> v_rotated(3, 0.0f);
-    
-    for (int i = 0; i < 3; ++i) {
-        for (int j = 0; j < 3; ++j) {
-            v_rotated[i] += R[i][j] * v[j];
-        }
-    }
+    std::vector<float> v_rotated = multiplyMatrixAndVector(R, v);
     
     return {v_rotated[0] + camera_x, v_rotated[1] + camera_y, v_rotated[2] + camera_z};
 }
@@ -138,16 +132,10 @@ std::vector<float> CoordinateTransform::worldToCam_posi(float x_world, float y_w
     // 使用旋转矩阵方法
     auto R = eulerToRotationMatrix(camera_yaw, camera_pitch, camera_roll);
     std::vector<float> v = {x_world - camera_x, y_world - camera_y, z_world - camera_z};
-    std::vector<float> v_rotated(3, 0.0f);
-    
     // 使用旋转矩阵的转置（逆）
-    for (int i = 0; i < 3; ++i) {
-        for (int j = 0; j < 3; ++j) {
-            v_rotated[i] += R[j][i] * v[j]; // 转置矩阵
-        }
-    }
+    std::vector<float> v_rotated = multiplyMatrixAndVector(transposeMatrix(R), v);
     
-    return {v_rotated[0], v_rotated[1], v_rotated[2]};
+    return v_rotated;
 }
 
 std::vector<std::vector<float>> CoordinateTransform::multiplyMatrixAndMatrix(
@@ -169,6 +157,41 @@ std::vector<std::vector<float>> CoordinateTransform::multiplyMatrixAndMatrix(
     return result;
 }
 
+std::vector<float> CoordinateTransform::multiplyMatrixAndVector(
+    const std::vector<std::vector<float>>& A, 
+    const std::vector<float>& v) 
+{
+    if (A.size() != 3 || v.size() != 3 || A[0].size() != 3) {
+        throw std::invalid_argument("Matrices must be 3x3 and Vector must be 3");
+    }
+
+    std::vector<float> result(3, 0.0f);
+    
+    for (int i = 0; i < 3; ++i) {
+        for (int j = 0; j < 3; ++j) {
+            result[i] += A[i][j] * v[j];
+        }
+    }
+    
+    return result;
+}
+
+std::vector<std::vector<float>> CoordinateTransform::transposeMatrix(
+    const std::vector<std::vector<float>>& A) 
+{
+    if (A.size() != 3 || A[0].size() != 3) {
+        throw std::invalid_argument("Matrices must be 3x3");
+    }
+
+    std::vector<std::vector<float>> result(3, std::vector<float>(3, 0.0f));
+    for (int i = 0; i < 3; ++i) {
+        for (int j = 0; j < 3; ++j) {
+                result[i][j] += A[j][i];
+        }
+    }
+    return result;
+}
+
 // 修正后的函数
 std::vector<float> CoordinateTransform::camToWorld_euler(float yaw_cam, float pitch_cam, float roll_cam) {
     auto camRotationMatrix = eulerToRotationMatrix(camera_yaw, camera_pitch, camera_roll);
@@ -183,12 +206,7 @@ std::vector<float> CoordinateTransform::camToWorld_euler(float yaw_cam, float pi
 std::vector<float> CoordinateTransform::worldToCam_euler(float yaw_world, float pitch_world, float roll_world) {
     auto camRotationMatrix = eulerToRotationMatrix(camera_yaw, camera_pitch, camera_roll);
     // 计算相机旋转矩阵的逆（转置）
-    std::vector<std::vector<float>> camRotationMatrixInv(3, std::vector<float>(3));
-    for (int i = 0; i < 3; ++i) {
-        for (int j = 0; j < 3; ++j) {
-            camRotationMatrixInv[i][j] = camRotationMatrix[j][i];
-        }
-    }
+    std::vector<std::vector<float>> camRotationMatrixInv = transposeMatrix(camRotationMatrix);
     
     auto objectRotationMatrix = eulerToRotationMatrix(yaw_world, pitch_world, roll_world);
     auto camRotationResult = multiplyMatrixAndMatrix(camRotationMatrixInv, objectRotationMatrix);

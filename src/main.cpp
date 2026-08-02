@@ -107,6 +107,42 @@ static void drawResults(Mat& image, const vector<PoseDetection>& detections, flo
             putText(image, label, Point(20, 120),
                 FONT_HERSHEY_SIMPLEX, 1, COLOR_WHITE, 2);
 
+            struct ArrorLine {
+                std::vector<float> pt_s;
+                std::vector<float> pt_e;
+            };
+            std::vector<std::vector<float>> pr_world_rot_mat = coordinate_transform.eulerToRotationMatrix(pr_world_euler);
+            std::vector<ArrorLine> arror_lines;
+            for (auto& [color, vec] : std::vector<std::pair<cv::Scalar, std::vector<float>>>({
+                {{255, 0, 0}, {1.0f, 0.0f, 0.0f}},
+                {{0, 255, 0}, {0.0f, 1.0f, 0.0f}},
+                {{0, 0, 255}, {0.0f, 0.0f, 1.0f}},
+            })) {
+                ArrorLine world_al;
+                world_al.pt_s = pr_world_posi;
+                auto world_vec = coordinate_transform.multiplyMatrixAndVector(pr_world_rot_mat, vec);
+                world_al.pt_e = {
+                    pr_world_posi[0] + world_vec[0],
+                    pr_world_posi[1] + world_vec[1],
+                    pr_world_posi[2] + world_vec[2]
+                };
+
+                ArrorLine cam_al;
+                cam_al.pt_s = coordinate_transform.worldToCam_posi(world_al.pt_s);
+                cam_al.pt_e = coordinate_transform.worldToCam_posi(world_al.pt_e);
+
+                ArrorLine pnp_al;
+                pnp_al.pt_s = coordinate_transform.camToPnp_posi(cam_al.pt_s);
+                pnp_al.pt_e = coordinate_transform.camToPnp_posi(cam_al.pt_e);
+
+                std::vector<cv::Point2f> line_2d = pose_solver.projectPoints({
+                    {pnp_al.pt_s[0], pnp_al.pt_s[1], pnp_al.pt_s[2]},
+                    {pnp_al.pt_e[0], pnp_al.pt_e[1], pnp_al.pt_e[2]}
+                });
+
+                cv::line(image, line_2d[0], line_2d[1], color, 2);
+            }
+
         } else {
             cout << "Combined pose failed, error_code: " << combined_pose.error_code << endl;
         }
@@ -171,6 +207,7 @@ int main(int argc, char** argv) {
     while (input_mode->getNextFrame(frame)) {
         if (frame.empty()) continue;
 
+        // 动态设置参数（占位符）
         coordinate_transform.updateCamOrientation(0.0f, 0.0f, 0.0f);
         coordinate_transform.updateCamPosition(0.0f, 0.0f, 0.0f);
 
