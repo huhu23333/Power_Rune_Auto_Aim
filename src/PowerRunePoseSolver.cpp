@@ -205,10 +205,28 @@ CombinedPoseResult PowerRunePoseSolver::estimateCombinedPose(
         return result;
     }
 
-    // ---------- 步骤 2: 轴向量 = 所有物体 z 轴的平均 ----------
+    // ---------- 步骤 2: 轴向量 = 非特殊物体(class_id不为0/4) z 轴的平均 ----------
+    // 特殊物体(class_id为0/4,即yolo_cls==0的R类)不参与轴向量计算
     cv::Vec3f axis_vector(0, 0, 0);
+    int normal_count = 0;
+    int special_count = 0;
     for (const auto& obj : objs) {
+        int cls = obj.det->class_id % 4;
+        if (cls == 0) {
+            special_count++;
+            continue;
+        }
+        normal_count++;
         axis_vector += obj.z_axis;
+    }
+    // 没有非特殊物体时: 若有特殊物体返回新错误码6, 否则返回1
+    if (normal_count == 0) {
+        if (special_count > 0) {
+            result.error_code = 6;
+            return result;
+        }
+        result.error_code = 1;
+        return result;
     }
     float len = std::sqrt(axis_vector.dot(axis_vector));
     if (len < 1e-12f) {
@@ -233,13 +251,19 @@ CombinedPoseResult PowerRunePoseSolver::estimateCombinedPose(
     cv::Vec3f cam_rot_dir = projectToPlane(cam_neg_y, axis_vector);
 
     // ---------- 步骤 5-7: 在相机方向附近优化初始参考方向 ----------
+    // 特殊物体(class_id为0/4)不参与初始参考方向和旋转次数的计算
     float step_angle = 2.0f * PI / 5.0f;
 
-    // 权重数组，使用每个物体的边界框面积
+    // 权重数组，特殊物体权重置零
     std::vector<float> weights;
     weights.reserve(objs.size());
     for (const auto& obj : objs) {
-        weights.push_back(obj.det->rect.width * obj.det->rect.height);
+        int cls = obj.det->class_id % 4;
+        if (cls == 0) {
+            weights.push_back(0.0f);
+        } else {
+            weights.push_back(obj.det->rect.width * obj.det->rect.height);
+        }
     }
 
     constexpr int kSearchSamples = 200;
@@ -260,9 +284,11 @@ CombinedPoseResult PowerRunePoseSolver::estimateCombinedPose(
             ref_dirs[k] = rotateVector(init_ref, axis_vector, k * step_angle);
         }
 
-        // 计算当前 offset 下的代价
+        // 计算当前 offset 下的代价，仅考虑非特殊物体
         float cost = 0.0f;
         for (size_t i = 0; i < objs.size(); ++i) {
+            int cls = objs[i].det->class_id % 4;
+            if (cls == 0) continue;
             if (objs[i].rot_dir.dot(objs[i].rot_dir) < 1e-12f) continue;
 
             float closest_angle = std::numeric_limits<float>::max();
@@ -289,8 +315,13 @@ CombinedPoseResult PowerRunePoseSolver::estimateCombinedPose(
         ref_dirs[k] = rotateVector(init_ref_dir, axis_vector, k * step_angle);
     }
 
-    // 为每个物体分配旋转次数
+    // 为每个非特殊物体分配旋转次数，特殊物体跳过(后续使用有向夹角)
     for (auto& obj : objs) {
+        int cls = obj.det->class_id % 4;
+        if (cls == 0) {
+            obj.rotation_count = 0;
+            continue;
+        }
         if (obj.rot_dir.dot(obj.rot_dir) < 1e-12f) {
             obj.rotation_count = 0;
             continue;
@@ -312,7 +343,26 @@ CombinedPoseResult PowerRunePoseSolver::estimateCombinedPose(
     std::vector<cv::Point2f> all_image_pts;
 
     for (const auto& obj : objs) {
-        float rot_angle = obj.rotation_count * step_angle;
+        float rot_angle;
+        int cls = obj.det->class_id % 4;
+        if (cls == 0) {
+            // 特殊物体: 使用rot_dir与0号参考方向的有向夹角作为旋转角
+            // 该夹角为在轴向量上的投影(有向),即init_ref_dir绕axis_vector
+            // 旋转该角度后与obj.rot_dir重合
+            if (obj.rot_dir.dot(obj.rot_dir) < 1e-12f) {
+                rot_angle = 0.0f;
+            } else {
+                float dot_val = init_ref_dir.dot(obj.rot_dir);
+                if (dot_val >  1.0f) dot_val =  1.0f;
+                if (dot_val < -1.0f) dot_val = -1.0f;
+                float unsigned_angle = std::acos(dot_val);
+                cv::Vec3f cross = init_ref_dir.cross(obj.rot_dir);
+                float sign = (axis_vector.dot(cross) >= 0) ? 1.0f : -1.0f;
+                rot_angle = sign * unsigned_angle;
+            }
+        } else {
+            rot_angle = obj.rotation_count * step_angle;
+        }
         const auto& world_kps = *obj.world_keypoints;
 
         for (size_t j = 0; j < obj.image_keypoints.size(); ++j) {

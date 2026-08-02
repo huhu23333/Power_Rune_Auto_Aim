@@ -9,7 +9,7 @@
 
 struct PoseDetection {
     cv::Rect2f rect;                 // 边界框 (x, y, width, height) 基于原图尺寸
-    int class_id;                    // 类别ID (0~13)
+    int class_id;                    // 类别ID (0~7)
     float confidence;                // 置信度 (0~1)
     std::vector<cv::Point3f> keypoints; // 关键点: (x, y, visibility) 基于原图尺寸
 };
