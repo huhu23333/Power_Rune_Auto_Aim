@@ -39,13 +39,10 @@ static const Scalar OBJECT_PALETTE[] = {
 static const int OBJECT_PALETTE_SIZE = sizeof(OBJECT_PALETTE) / sizeof(OBJECT_PALETTE[0]);
 
 // ==================== 相机参数 ====================
-constexpr float LOGICAL_WIDTH  = 640;
-constexpr float LOGICAL_HEIGHT = 640;
-
 static const CameraIntrinsics intrinsics{
-    1300, 1300,
-    LOGICAL_WIDTH / 2.0f, LOGICAL_HEIGHT / 2.0f,
-    LOGICAL_WIDTH, LOGICAL_HEIGHT
+    650, 650,
+    960, 540,
+    1920, 1080
 };
 
 static const DistortionCoefficients distortion{0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
