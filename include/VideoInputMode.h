@@ -26,6 +26,8 @@ private:
     cv::VideoCapture cap_;
     double fps_;
     std::string video_path_;
+
+    void reOpenVideoFile();
 };
 
 #endif // VIDEOINPUTMODE_H
