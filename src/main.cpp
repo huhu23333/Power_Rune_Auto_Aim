@@ -115,8 +115,7 @@ static void drawPoseAxes(
                 world_pos[2] + world_vec.at<float>(2, 0)
             );
             cv::Point2f img_pt = worldToImage(world_pt);
-            if (img_pt.x >= 0)
-                pentagon_img.push_back(img_pt);
+            pentagon_img.push_back(img_pt);
         }
         for (size_t j = 0; j < pentagon_img.size(); ++j) {
             size_t next = (j + 1) % pentagon_img.size();
@@ -299,7 +298,11 @@ int main(int argc, char** argv) {
 
     // 4. 统一主循环
     Mat frame;
+    auto last_time = chrono::steady_clock::now();
+    int last_wait_key_delay = 0;
     while (input_mode->getNextFrame(frame)) {
+        auto time_for_wait_key = chrono::steady_clock::now();
+
         if (frame.empty()) continue;
 
         // 动态设置参数（占位符）
@@ -313,13 +316,33 @@ int main(int argc, char** argv) {
 
         Mat display = frame.clone();
         drawResults(display, detections, conf_threshold);
-        string info = format("Inference: %.1f ms | Detections: %zu | Mode: %s",
-                             infer_ms, detections.size(), input_mode->getName().c_str());
+
+        auto now_time = chrono::steady_clock::now();
+        double total_ms = chrono::duration<double, milli>(now_time - last_time).count();
+        last_time = now_time;
+
+        string info;
+        if (total_ms > 0.0) {
+            double total_fps = 1000.0 / total_ms;
+            info = format("Inference: %.1f ms | Detections: %zu | Mode: %s | Total: %.1f ms (%.1f FPS, sleep %d ms)",
+                          infer_ms, detections.size(), input_mode->getName().c_str(),
+                          total_ms, total_fps, last_wait_key_delay);
+        } else {
+            info = format("Inference: %.1f ms | Detections: %zu | Mode: %s",
+                          infer_ms, detections.size(), input_mode->getName().c_str());
+        }
         putText(display, info, Point(10, 30), FONT_HERSHEY_SIMPLEX, 0.6, Scalar(0, 255, 0), 2);
 
         imshow("YOLO-pose Detection", display);
 
-        int key = waitKey(input_mode->getWaitKeyDelay()) & 0xFF;
+        int wait_key_delay = input_mode->getWaitKeyDelay();
+        if (wait_key_delay) {
+            wait_key_delay = std::max(wait_key_delay - 
+                static_cast<int>(std::ceil(chrono::duration<double, milli>(chrono::steady_clock::now() - time_for_wait_key).count())), 
+                1);
+        }
+        last_wait_key_delay = wait_key_delay;
+        int key = waitKey(wait_key_delay) & 0xFF;
         if (key == 'q' || key == 'Q' || key == 27) {
             break;
         }
