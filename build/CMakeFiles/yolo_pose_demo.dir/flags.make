@@ -4,7 +4,7 @@
 # compile CXX with /usr/bin/c++
 CXX_DEFINES = -DIE_THREAD=IE_THREAD_TBB -DOV_THREAD=OV_THREAD_TBB -DTBB_PREVIEW_WAITING_FOR_WORKERS=1
 
-CXX_INCLUDES = -I/home/huhu233/rm2027/Power_Rune_Auto_Aim -I/home/huhu233/rm2027/Power_Rune_Auto_Aim/include -isystem /usr/include/opencv4
+CXX_INCLUDES = -I/home/huhu233/rm2027/Power_Rune_Auto_Aim/generated_code -I/home/huhu233/rm2027/Power_Rune_Auto_Aim/include -isystem /usr/include/opencv4
 
 CXX_FLAGS = -O3 -DNDEBUG -Wno-error=deprecated-declarations -std=gnu++17
 

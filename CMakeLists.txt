@@ -12,7 +12,7 @@ find_package(OpenVINO REQUIRED)
 find_package(OpenCV REQUIRED)
 
 include_directories(
-    ${PROJECT_SOURCE_DIR}
+    ${PROJECT_SOURCE_DIR}/generated_code
     ${PROJECT_SOURCE_DIR}/include
 )
 
@@ -20,6 +20,7 @@ include_directories(
 set(SOURCES
     src/main.cpp
     src/YoloPoseInfer.cpp
+    src/PnPPentagonProjector.cpp
 )
 
 add_executable(yolo_pose_demo ${SOURCES})

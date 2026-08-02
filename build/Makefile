@@ -129,6 +129,30 @@ yolo_pose_demo/fast:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/yolo_pose_demo.dir/build.make CMakeFiles/yolo_pose_demo.dir/build
 .PHONY : yolo_pose_demo/fast
 
+src/PnPPentagonProjector.o: src/PnPPentagonProjector.cpp.o
+.PHONY : src/PnPPentagonProjector.o
+
+# target to build an object file
+src/PnPPentagonProjector.cpp.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/yolo_pose_demo.dir/build.make CMakeFiles/yolo_pose_demo.dir/src/PnPPentagonProjector.cpp.o
+.PHONY : src/PnPPentagonProjector.cpp.o
+
+src/PnPPentagonProjector.i: src/PnPPentagonProjector.cpp.i
+.PHONY : src/PnPPentagonProjector.i
+
+# target to preprocess a source file
+src/PnPPentagonProjector.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/yolo_pose_demo.dir/build.make CMakeFiles/yolo_pose_demo.dir/src/PnPPentagonProjector.cpp.i
+.PHONY : src/PnPPentagonProjector.cpp.i
+
+src/PnPPentagonProjector.s: src/PnPPentagonProjector.cpp.s
+.PHONY : src/PnPPentagonProjector.s
+
+# target to generate assembly for a file
+src/PnPPentagonProjector.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/yolo_pose_demo.dir/build.make CMakeFiles/yolo_pose_demo.dir/src/PnPPentagonProjector.cpp.s
+.PHONY : src/PnPPentagonProjector.cpp.s
+
 src/YoloPoseInfer.o: src/YoloPoseInfer.cpp.o
 .PHONY : src/YoloPoseInfer.o
 
@@ -186,6 +210,9 @@ help:
 	@echo "... edit_cache"
 	@echo "... rebuild_cache"
 	@echo "... yolo_pose_demo"
+	@echo "... src/PnPPentagonProjector.o"
+	@echo "... src/PnPPentagonProjector.i"
+	@echo "... src/PnPPentagonProjector.s"
 	@echo "... src/YoloPoseInfer.o"
 	@echo "... src/YoloPoseInfer.i"
 	@echo "... src/YoloPoseInfer.s"

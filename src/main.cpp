@@ -1,11 +1,10 @@
 #include "YoloPoseInfer.h"
-#include "generated_code/world_keypoints.hpp"
+#include "PnPPentagonProjector.h"
 #include <opencv2/opencv.hpp>
 #include <openvino/openvino.hpp>
 #include <iostream>
 #include <string>
 #include <chrono>
-#include <cmath>
 #include <cstdio>   // for remove
 
 using namespace cv;
@@ -38,15 +37,6 @@ static const int OBJECT_PALETTE_SIZE = sizeof(OBJECT_PALETTE) / sizeof(OBJECT_PA
 constexpr float LOGICAL_WIDTH  = 640;
 constexpr float LOGICAL_HEIGHT = 640;
 
-struct CameraIntrinsics {
-    float fx, fy, cx, cy;
-    float width, height;
-};
-
-struct DistortionCoefficients {
-    float k1, k2, p1, p2, k3;
-};
-
 static const CameraIntrinsics intrinsics{
     1300, 1300,
     LOGICAL_WIDTH / 2.0f, LOGICAL_HEIGHT / 2.0f,
@@ -55,21 +45,8 @@ static const CameraIntrinsics intrinsics{
 
 static const DistortionCoefficients distortion{0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
 
-// 生成局部物体坐标系中的五边形点 (XY平面, z=0)
-// 中心在原点, 第一个点距中心0.6996在Y轴负半轴
-static std::vector<cv::Point3f> generatePentagonPoints() {
-    constexpr float PI = 3.14159265358979323846f;
-    constexpr float radius = 0.6996f;
-    constexpr float angle_step = 2.0f * PI / 5.0f;
-    std::vector<cv::Point3f> pts;
-    for (int i = 0; i < 5; ++i) {
-        float angle = -PI / 2.0f + i * angle_step;
-        pts.emplace_back(radius * std::cos(angle), radius * std::sin(angle), 0.0f);
-    }
-    return pts;
-}
-
-static const std::vector<cv::Point3f> pentagon_local = generatePentagonPoints();
+// PnP 投影器（全局单例）
+static const PnPPentagonProjector pnp_projector(intrinsics, distortion);
 
 // 绘制检测结果（不画骨架连线）
 static void drawResults(Mat& image, const vector<PoseDetection>& detections, float conf_threshold) {
@@ -100,65 +77,11 @@ static void drawResults(Mat& image, const vector<PoseDetection>& detections, flo
             circle(image, Point2f(kpt.x, kpt.y), 2, COLOR_BLACK, 1);
         }
 
-        // --- PnP 解算物体3D位姿并投影五边形 ---
-        {
-            // 将关键点转为 Point2f 向量 (只取 x, y)
-            std::vector<cv::Point2f> all_kpts_2d;
-            all_kpts_2d.reserve(det.keypoints.size());
-            for (const auto& kpt : det.keypoints) {
-                all_kpts_2d.emplace_back(kpt.x, kpt.y);
-            }
-
-            try {
-                auto extracted = power_rune_keypoints::extract_keypoints(det.class_id, all_kpts_2d);
-                if (extracted.world_keypoints != nullptr &&
-                    extracted.world_keypoints->size() >= 4 &&
-                    extracted.world_keypoints->size() == extracted.image_keypoints.size())
-                {
-                    cv::Mat cameraMatrix = (cv::Mat_<float>(3, 3) <<
-                        intrinsics.fx, 0.0f, intrinsics.cx,
-                        0.0f, intrinsics.fy, intrinsics.cy,
-                        0.0f, 0.0f, 1.0f);
-
-                    cv::Mat distCoeffs = (cv::Mat_<float>(5, 1) <<
-                        distortion.k1, distortion.k2, distortion.p1,
-                        distortion.p2, distortion.k3);
-
-                    cv::Mat rvec, tvec;
-                    bool pnp_ok = cv::solvePnP(
-                        *extracted.world_keypoints,
-                        extracted.image_keypoints,
-                        cameraMatrix, distCoeffs,
-                        rvec, tvec,
-                        false, cv::SOLVEPNP_IPPE);
-
-                    if (pnp_ok) {
-                        // 投影局部五边形到图像
-                        std::vector<cv::Point2f> projected_pentagon;
-                        cv::projectPoints(pentagon_local, rvec, tvec,
-                                          cameraMatrix, distCoeffs,
-                                          projected_pentagon);
-
-                        // 绘制五边形边
-                        for (size_t j = 0; j < projected_pentagon.size(); ++j) {
-                            size_t next = (j + 1) % projected_pentagon.size();
-                            cv::line(image, projected_pentagon[j], projected_pentagon[next],
-                                     obj_color, 2);
-                        }
-
-                        // 绘制物体中心点 (3D原点投影)
-                        std::vector<cv::Point3f> center_3d = {cv::Point3f(0, 0, 0)};
-                        std::vector<cv::Point2f> center_proj;
-                        cv::projectPoints(center_3d, rvec, tvec,
-                                          cameraMatrix, distCoeffs, center_proj);
-                        if (!center_proj.empty()) {
-                            cv::circle(image, center_proj[0], 5, obj_color, -1);
-                        }
-                    }
-                }
-            } catch (const std::exception&) {
-                // 忽略 extract_keypoints 等异常，继续下一个检测
-            }
+        // PnP 解算物体3D位姿并投影五边形
+        try {
+            pnp_projector.drawPentagon(image, det, obj_color);
+        } catch (const std::exception&) {
+            // 忽略异常，继续下一个检测
         }
     }
 }
