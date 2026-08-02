@@ -227,32 +227,67 @@ int PnPPentagonProjector::drawCombinedPentagon(
     cv::Vec3f cam_neg_y(0, -1, 0);
     cv::Vec3f cam_rot_dir = projectToPlane(cam_neg_y, axis_vector);
 
-    // ---------- 步骤 4: 取与相机旋转方向向量点积最大的物体旋转方向向量为初始参考 ----------
-    int best_obj_idx = -1;
-    float best_dot = -std::numeric_limits<float>::max();
-    for (size_t i = 0; i < objs.size(); ++i) {
-        if (objs[i].rot_dir.dot(objs[i].rot_dir) < 1e-12f) continue;
-        float dot_val = objs[i].rot_dir.dot(cam_rot_dir);
-// printf("%f\n", dot_val);
-        if (dot_val > best_dot) {
-            best_dot = dot_val;
-            best_obj_idx = static_cast<int>(i);
+    // ---------- 步骤 4-6: 在相机方向附近优化初始参考方向 ----------
+    // 在相机旋转方向 ±π/5 范围内搜索最佳偏移角，使得各物体到最近参考方向的
+    // 加权角度平方和最小。
+    float step_angle = 2.0f * PI / 5.0f;
+
+    // 权重数组，使用每个物体的边界框面积
+    std::vector<float> weights;
+    weights.reserve(objs.size());
+    for (const auto& obj : objs) {
+        weights.push_back(obj.det->rect.width * obj.det->rect.height);
+    }
+
+    constexpr int kSearchSamples = 200;
+    const float search_half_range = PI / 5.0f;  // ±π/5
+    float best_offset = 0.0f;
+    float best_cost  = std::numeric_limits<float>::max();
+
+    for (int s = 0; s <= kSearchSamples; ++s) {
+        float offset = -search_half_range
+                     + (2.0f * search_half_range) * s / kSearchSamples;
+
+        // 初始参考方向 = 相机方向绕轴旋转 offset
+        cv::Vec3f init_ref = rotateVector(cam_rot_dir, axis_vector, offset);
+
+        // 生成 5 个参考方向
+        std::vector<cv::Vec3f> ref_dirs(5);
+        for (int k = 0; k < 5; ++k) {
+            ref_dirs[k] = rotateVector(init_ref, axis_vector, k * step_angle);
+        }
+
+        // 计算当前 offset 下的代价
+        float cost = 0.0f;
+        for (size_t i = 0; i < objs.size(); ++i) {
+            if (objs[i].rot_dir.dot(objs[i].rot_dir) < 1e-12f) continue;
+
+            float closest_angle = std::numeric_limits<float>::max();
+            for (int k = 0; k < 5; ++k) {
+                float dot_val = objs[i].rot_dir.dot(ref_dirs[k]);
+                // 夹紧到 [-1, 1] 避免数值误差
+                if (dot_val >  1.0f) dot_val =  1.0f;
+                if (dot_val < -1.0f) dot_val = -1.0f;
+                float angle = std::acos(dot_val);
+                if (angle < closest_angle) closest_angle = angle;
+            }
+            cost += weights[i] * closest_angle * closest_angle;
+        }
+
+        if (cost < best_cost) {
+            best_cost   = cost;
+            best_offset = offset;
         }
     }
 
-    if (best_obj_idx < 0) return 3;
-
-    cv::Vec3f init_ref_dir = objs[best_obj_idx].rot_dir;
-
-    // ---------- 步骤 5: 以轴向量为旋转轴，每次 2π/5 旋转 4 次，得到 5 个参考方向向量 ----------
-    float step_angle = 2.0f * PI / 5.0f;
+    // 使用最优偏移得到最终的初始参考方向和 5 个参考方向
+    cv::Vec3f init_ref_dir = rotateVector(cam_rot_dir, axis_vector, best_offset);
     std::vector<cv::Vec3f> ref_dirs(5);
-    ref_dirs[0] = init_ref_dir;  // 旋转 0 次
-    for (int k = 1; k < 5; ++k) {
+    for (int k = 0; k < 5; ++k) {
         ref_dirs[k] = rotateVector(init_ref_dir, axis_vector, k * step_angle);
     }
 
-    // ---------- 步骤 6: 为每个物体分配旋转次数 ----------
+    // 为每个物体分配旋转次数
     for (auto& obj : objs) {
         if (obj.rot_dir.dot(obj.rot_dir) < 1e-12f) {
             obj.rotation_count = 0;
