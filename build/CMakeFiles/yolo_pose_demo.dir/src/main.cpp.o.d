@@ -441,4 +441,8 @@ CMakeFiles/yolo_pose_demo.dir/src/main.cpp.o: \
  /usr/include/openvino/runtime/remote_context.hpp \
  /usr/include/openvino/runtime/remote_tensor.hpp \
  /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/PowerRunePoseSolver.h \
- /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/YoloPoseInfer.h
+ /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/YoloPoseInfer.h \
+ /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/IInputMode.h \
+ /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/InteractiveInputMode.h \
+ /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/IInputMode.h \
+ /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/VideoInputMode.h

@@ -1,0 +1,26 @@
+#ifndef INTERACTIVEINPUTMODE_H
+#define INTERACTIVEINPUTMODE_H
+
+#include "IInputMode.h"
+#include <string>
+
+/**
+ * @brief Interactive single-image input mode.
+ *
+ * The user types image file paths into stdin.
+ * Press Enter on an empty line to skip,
+ * 'q' or 'quit' to exit.
+ */
+class InteractiveInputMode : public IInputMode {
+public:
+    InteractiveInputMode();
+
+    bool getNextFrame(cv::Mat& frame) override;
+    std::string getName() const override { return "Interactive"; }
+    int getWaitKeyDelay() const override { return 0; }  // wait indefinitely
+
+private:
+    std::string stripQuotes(const std::string& s);
+};
+
+#endif // INTERACTIVEINPUTMODE_H

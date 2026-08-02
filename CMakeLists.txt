@@ -21,6 +21,8 @@ set(SOURCES
     src/main.cpp
     src/YoloPoseInfer.cpp
     src/PowerRunePoseSolver.cpp
+    src/InteractiveInputMode.cpp
+    src/VideoInputMode.cpp
 )
 
 add_executable(yolo_pose_demo ${SOURCES})

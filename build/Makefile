@@ -129,6 +129,30 @@ yolo_pose_demo/fast:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/yolo_pose_demo.dir/build.make CMakeFiles/yolo_pose_demo.dir/build
 .PHONY : yolo_pose_demo/fast
 
+src/InteractiveInputMode.o: src/InteractiveInputMode.cpp.o
+.PHONY : src/InteractiveInputMode.o
+
+# target to build an object file
+src/InteractiveInputMode.cpp.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/yolo_pose_demo.dir/build.make CMakeFiles/yolo_pose_demo.dir/src/InteractiveInputMode.cpp.o
+.PHONY : src/InteractiveInputMode.cpp.o
+
+src/InteractiveInputMode.i: src/InteractiveInputMode.cpp.i
+.PHONY : src/InteractiveInputMode.i
+
+# target to preprocess a source file
+src/InteractiveInputMode.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/yolo_pose_demo.dir/build.make CMakeFiles/yolo_pose_demo.dir/src/InteractiveInputMode.cpp.i
+.PHONY : src/InteractiveInputMode.cpp.i
+
+src/InteractiveInputMode.s: src/InteractiveInputMode.cpp.s
+.PHONY : src/InteractiveInputMode.s
+
+# target to generate assembly for a file
+src/InteractiveInputMode.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/yolo_pose_demo.dir/build.make CMakeFiles/yolo_pose_demo.dir/src/InteractiveInputMode.cpp.s
+.PHONY : src/InteractiveInputMode.cpp.s
+
 src/PowerRunePoseSolver.o: src/PowerRunePoseSolver.cpp.o
 .PHONY : src/PowerRunePoseSolver.o
 
@@ -152,6 +176,30 @@ src/PowerRunePoseSolver.s: src/PowerRunePoseSolver.cpp.s
 src/PowerRunePoseSolver.cpp.s:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/yolo_pose_demo.dir/build.make CMakeFiles/yolo_pose_demo.dir/src/PowerRunePoseSolver.cpp.s
 .PHONY : src/PowerRunePoseSolver.cpp.s
+
+src/VideoInputMode.o: src/VideoInputMode.cpp.o
+.PHONY : src/VideoInputMode.o
+
+# target to build an object file
+src/VideoInputMode.cpp.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/yolo_pose_demo.dir/build.make CMakeFiles/yolo_pose_demo.dir/src/VideoInputMode.cpp.o
+.PHONY : src/VideoInputMode.cpp.o
+
+src/VideoInputMode.i: src/VideoInputMode.cpp.i
+.PHONY : src/VideoInputMode.i
+
+# target to preprocess a source file
+src/VideoInputMode.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/yolo_pose_demo.dir/build.make CMakeFiles/yolo_pose_demo.dir/src/VideoInputMode.cpp.i
+.PHONY : src/VideoInputMode.cpp.i
+
+src/VideoInputMode.s: src/VideoInputMode.cpp.s
+.PHONY : src/VideoInputMode.s
+
+# target to generate assembly for a file
+src/VideoInputMode.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/yolo_pose_demo.dir/build.make CMakeFiles/yolo_pose_demo.dir/src/VideoInputMode.cpp.s
+.PHONY : src/VideoInputMode.cpp.s
 
 src/YoloPoseInfer.o: src/YoloPoseInfer.cpp.o
 .PHONY : src/YoloPoseInfer.o
@@ -210,9 +258,15 @@ help:
 	@echo "... edit_cache"
 	@echo "... rebuild_cache"
 	@echo "... yolo_pose_demo"
+	@echo "... src/InteractiveInputMode.o"
+	@echo "... src/InteractiveInputMode.i"
+	@echo "... src/InteractiveInputMode.s"
 	@echo "... src/PowerRunePoseSolver.o"
 	@echo "... src/PowerRunePoseSolver.i"
 	@echo "... src/PowerRunePoseSolver.s"
+	@echo "... src/VideoInputMode.o"
+	@echo "... src/VideoInputMode.i"
+	@echo "... src/VideoInputMode.s"
 	@echo "... src/YoloPoseInfer.o"
 	@echo "... src/YoloPoseInfer.i"
 	@echo "... src/YoloPoseInfer.s"
