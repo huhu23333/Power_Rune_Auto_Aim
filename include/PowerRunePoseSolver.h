@@ -29,15 +29,11 @@ public:
     PowerRunePoseSolver(const CameraIntrinsics& intrinsics,
                         const DistortionCoefficients& distortion);
 
-    // 对单个检测结果执行 PnP 位姿解算并绘制五边形投影
-    void estimateSinglePose(cv::Mat& image, const PoseDetection& det,
-                            const cv::Scalar& color) const;
-
-    // 对所有检测结果执行联合 PnP 位姿解算，返回联合位姿并绘制白色五边形投影
+    // 对所有检测结果执行联合 PnP 位姿解算
     CombinedPoseResult estimateCombinedPose(
-        cv::Mat& image,
         const std::vector<PoseDetection>& detections) const;
 
+    // 投影 3D 点到图像平面（PnP坐标系，零位姿）
     std::vector<cv::Point2f> projectPoints(std::vector<cv::Point3f> pnp_points_3d) const;
 
 private:
@@ -45,9 +41,6 @@ private:
     DistortionCoefficients distortion_;
     cv::Mat camera_matrix_;
     cv::Mat dist_coeffs_;
-    std::vector<cv::Point3f> pentagon_local_;
-
-    static std::vector<cv::Point3f> generatePentagonPoints();
 
     // 从 rvec 中提取物体局部坐标系的 z 轴单位向量（在相机坐标系下）
     static cv::Vec3f getObjectZAxis(const cv::Mat& rvec);

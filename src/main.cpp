@@ -13,6 +13,8 @@
 #include <chrono>
 #include <memory>
 #include <cstdio>
+#include <array>
+#include <cmath>
 
 using namespace cv;
 using namespace std;
@@ -28,6 +30,7 @@ static const char* CLASS_NAMES[] = {
 
 static const Scalar COLOR_WHITE = Scalar(255, 255, 255);
 static const Scalar COLOR_BLACK = Scalar(0, 0, 0);
+static const Scalar COLOR_GRAY  = Scalar(128, 128, 128);
 
 // 6 种高饱和颜色 (BGR)
 static const Scalar OBJECT_PALETTE[] = {
@@ -56,6 +59,102 @@ CoordinateTransform coordinate_transform;
 
 YAxisFilter y_axis_filter;
 bool y_axis_filter_inited = false;
+
+// ==================== 五边形生成 ====================
+static std::vector<cv::Point3f> generatePentagonPoints() {
+    constexpr float PI = 3.14159265358979323846f;
+    constexpr float radius = 0.6996f;
+    constexpr float angle_step = 2.0f * PI / 5.0f;
+    std::vector<cv::Point3f> pts;
+    for (int i = 0; i < 5; ++i) {
+        float angle = i * angle_step;
+        pts.emplace_back(radius * std::sin(angle), 0.0f, radius * std::cos(angle));
+    }
+    return pts;
+}
+
+static const std::vector<cv::Point3f> pentagon_local = generatePentagonPoints();
+
+// 由世界坐标位置和旋转矩阵投影并绘制五边形与三轴
+//   所有顶点(五边形/三轴终点/中心点)均通过 world→cam→PnP→image 流程投影
+//   pentagon_color: 五边形颜色，若为纯黑(Scalar(0,0,0))则不绘制五边形
+//   pentagon_thickness: 五边形线宽
+//   axis_colors: 三轴颜色数组(3个Scalar)
+//   axis_thickness: 三轴线宽
+//   center_color: 中心点颜色
+//   center_radius: 中心点半径
+static void drawPoseAxes(
+    Mat& image,
+    const cv::Vec3f& world_pos,
+    const cv::Mat& world_rot_mat,
+    const cv::Scalar& pentagon_color,
+    int pentagon_thickness,
+    const std::array<cv::Scalar, 3>& axis_colors,
+    int axis_thickness,
+    const cv::Scalar& center_color,
+    int center_radius)
+{
+    // 将世界坐标点投影到图像平面的辅助函数
+    auto worldToImage = [](const cv::Vec3f& p_world) -> cv::Point2f {
+        cv::Vec3f p_cam = coordinate_transform.worldToCam_posi(p_world);
+        cv::Vec3f p_pnp = coordinate_transform.camToPnp_posi(p_cam);
+        std::vector<cv::Point2f> proj = pose_solver.projectPoints({
+            cv::Point3f(p_pnp[0], p_pnp[1], p_pnp[2])
+        });
+        return proj.empty() ? cv::Point2f(-1, -1) : proj[0];
+    };
+
+    // 绘制五边形（世界坐标）
+    if (pentagon_color != cv::Scalar(0, 0, 0)) {
+        std::vector<cv::Point2f> pentagon_img;
+        for (const auto& pt_local : pentagon_local) {
+            cv::Mat world_vec = world_rot_mat * cv::Mat(cv::Vec3f(pt_local.x, pt_local.y, pt_local.z));
+            cv::Vec3f world_pt(
+                world_pos[0] + world_vec.at<float>(0, 0),
+                world_pos[1] + world_vec.at<float>(1, 0),
+                world_pos[2] + world_vec.at<float>(2, 0)
+            );
+            cv::Point2f img_pt = worldToImage(world_pt);
+            if (img_pt.x >= 0)
+                pentagon_img.push_back(img_pt);
+        }
+        for (size_t j = 0; j < pentagon_img.size(); ++j) {
+            size_t next = (j + 1) % pentagon_img.size();
+            cv::line(image, pentagon_img[j], pentagon_img[next], pentagon_color, pentagon_thickness);
+        }
+    }
+
+    // 绘制中心点（世界坐标原点 = world_pos）
+    cv::Point2f center_img = worldToImage(world_pos);
+    if (center_img.x >= 0) {
+        cv::circle(image, center_img, center_radius, center_color, -1);
+    }
+
+    // 绘制三轴
+    static const std::array<cv::Vec3f, 3> axis_vectors = {
+        cv::Vec3f(1.0f, 0.0f, 0.0f),
+        cv::Vec3f(0.0f, 1.0f, 0.0f),
+        cv::Vec3f(0.0f, 0.0f, 1.0f)
+    };
+
+    for (int i = 0; i < 3; ++i) {
+        // 起点: world_pos
+        cv::Point2f img_start = worldToImage(world_pos);
+
+        // 终点: world_pos + R * axis
+        cv::Mat world_vec = world_rot_mat * cv::Mat(axis_vectors[i]);
+        cv::Vec3f world_end(
+            world_pos[0] + world_vec.at<float>(0, 0),
+            world_pos[1] + world_vec.at<float>(1, 0),
+            world_pos[2] + world_vec.at<float>(2, 0)
+        );
+        cv::Point2f img_end = worldToImage(world_end);
+
+        if (img_start.x >= 0 && img_end.x >= 0) {
+            cv::line(image, img_start, img_end, axis_colors[i], axis_thickness);
+        }
+    }
+}
 
 // 绘制检测结果
 static void drawResults(Mat& image, const vector<PoseDetection>& detections, float conf_threshold) {
@@ -86,16 +185,10 @@ static void drawResults(Mat& image, const vector<PoseDetection>& detections, flo
             circle(image, Point2f(kpt.x, kpt.y), 4, obj_color, -1);
             circle(image, Point2f(kpt.x, kpt.y), 2, COLOR_BLACK, 1);
         }
-
-        // if (det.class_id % 4 != 0) {
-        //     try {
-        //         pose_solver.estimateSinglePose(image, det, obj_color);
-        //     } catch (const exception&) {}
-        // }
     }
 
     try {
-        CombinedPoseResult combined_pose = pose_solver.estimateCombinedPose(image, detections);
+        CombinedPoseResult combined_pose = pose_solver.estimateCombinedPose(detections);
         if (combined_pose.valid()) {
             cout << "Combined pose solved successfully" << endl;
             cv::Vec3f pr_pnp_posi = coordinate_transform.pnpTvecToPosi(combined_pose.tvec);
@@ -112,77 +205,38 @@ static void drawResults(Mat& image, const vector<PoseDetection>& detections, flo
             putText(image, label, Point(20, 120),
                 FONT_HERSHEY_SIMPLEX, 1, COLOR_WHITE, 2);
 
-
-            struct ArrorLine {
-                cv::Vec3f pt_s;
-                cv::Vec3f pt_e;
-            };
             cv::Mat pr_world_rot_mat = coordinate_transform.eulerToRotationMatrix(pr_world_euler);
-            if (y_axis_filter_inited) {
+
+            // 更新滤波器
+            if (!y_axis_filter_inited) {
                 y_axis_filter.initialize(pr_world_posi, pr_world_rot_mat);
+                y_axis_filter_inited = true;
             } else {
                 y_axis_filter.update(pr_world_posi, pr_world_rot_mat);
             }
+
+            // ====== 先绘制滤波后的位姿（在下层）：白色五边形 + CMY 三轴(粗线) ======
             cv::Vec3f filtered_pos = y_axis_filter.getPosition();
             cv::Mat filtered_R = y_axis_filter.getRotation();
-            for (auto& [color, vec] : std::vector<std::pair<cv::Scalar, cv::Vec3f>>({
-                {{0, 255, 255}, {1.0f, 0.0f, 0.0f}},
-                {{255, 0, 255}, {0.0f, 1.0f, 0.0f}},
-                {{255, 255, 0}, {0.0f, 0.0f, 1.0f}},
-            })) {
-                ArrorLine world_al;
-                world_al.pt_s = filtered_pos;
-                cv::Mat world_vec = filtered_R * cv::Mat(vec);
-                world_al.pt_e = cv::Vec3f(
-                    filtered_pos[0] + world_vec.at<float>(0, 0),
-                    filtered_pos[1] + world_vec.at<float>(1, 0),
-                    filtered_pos[2] + world_vec.at<float>(2, 0)
-                );
 
-                ArrorLine cam_al;
-                cam_al.pt_s = coordinate_transform.worldToCam_posi(world_al.pt_s);
-                cam_al.pt_e = coordinate_transform.worldToCam_posi(world_al.pt_e);
+            drawPoseAxes(
+                image, filtered_pos, filtered_R,
+                COLOR_WHITE, 3,                             // 白色五边形, 线宽3
+                {cv::Scalar(0, 255, 255),
+                 cv::Scalar(255, 0, 255),
+                 cv::Scalar(255, 255, 0)}, 5,                // CMY 三轴, 线宽5
+                COLOR_WHITE, 7                               // 白色中心点, 半径7
+            );
 
-                ArrorLine pnp_al;
-                pnp_al.pt_s = coordinate_transform.camToPnp_posi(cam_al.pt_s);
-                pnp_al.pt_e = coordinate_transform.camToPnp_posi(cam_al.pt_e);
-
-                std::vector<cv::Point2f> line_2d = pose_solver.projectPoints({
-                    cv::Point3f(pnp_al.pt_s[0], pnp_al.pt_s[1], pnp_al.pt_s[2]),
-                    cv::Point3f(pnp_al.pt_e[0], pnp_al.pt_e[1], pnp_al.pt_e[2])
-                });
-
-                cv::line(image, line_2d[0], line_2d[1], color, 5);
-            }
-            for (auto& [color, vec] : std::vector<std::pair<cv::Scalar, cv::Vec3f>>({
-                {{255, 0, 0}, {1.0f, 0.0f, 0.0f}},
-                {{0, 255, 0}, {0.0f, 1.0f, 0.0f}},
-                {{0, 0, 255}, {0.0f, 0.0f, 1.0f}},
-            })) {
-                ArrorLine world_al;
-                world_al.pt_s = pr_world_posi;
-                cv::Mat world_vec = pr_world_rot_mat * cv::Mat(vec);
-                world_al.pt_e = cv::Vec3f(
-                    pr_world_posi[0] + world_vec.at<float>(0, 0),
-                    pr_world_posi[1] + world_vec.at<float>(1, 0),
-                    pr_world_posi[2] + world_vec.at<float>(2, 0)
-                );
-
-                ArrorLine cam_al;
-                cam_al.pt_s = coordinate_transform.worldToCam_posi(world_al.pt_s);
-                cam_al.pt_e = coordinate_transform.worldToCam_posi(world_al.pt_e);
-
-                ArrorLine pnp_al;
-                pnp_al.pt_s = coordinate_transform.camToPnp_posi(cam_al.pt_s);
-                pnp_al.pt_e = coordinate_transform.camToPnp_posi(cam_al.pt_e);
-
-                std::vector<cv::Point2f> line_2d = pose_solver.projectPoints({
-                    cv::Point3f(pnp_al.pt_s[0], pnp_al.pt_s[1], pnp_al.pt_s[2]),
-                    cv::Point3f(pnp_al.pt_e[0], pnp_al.pt_e[1], pnp_al.pt_e[2])
-                });
-
-                cv::line(image, line_2d[0], line_2d[1], color, 2);
-            }
+            // ====== 后绘制滤波前的位姿（在上层）：灰色五边形 + RGB 三轴(细线) ======
+            drawPoseAxes(
+                image, pr_world_posi, pr_world_rot_mat,
+                COLOR_GRAY, 2,                               // 灰色五边形, 线宽2
+                {cv::Scalar(255, 0, 0),
+                 cv::Scalar(0, 255, 0),
+                 cv::Scalar(0, 0, 255)}, 2,                  // RGB 三轴, 线宽2
+                COLOR_GRAY, 5                                // 灰色中心点, 半径5
+            );
 
         } else {
             cout << "Combined pose failed, error_code: " << combined_pose.error_code << endl;
