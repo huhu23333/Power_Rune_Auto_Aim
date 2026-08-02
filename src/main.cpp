@@ -84,6 +84,14 @@ static void drawResults(Mat& image, const vector<PoseDetection>& detections, flo
             // 忽略异常，继续下一个检测
         }
     }
+
+    // 联合 PnP 解算，绘制白色五边形
+    try {
+        int ret = pnp_projector.drawCombinedPentagon(image, detections);
+        std::cout << ret << std::endl;
+    } catch (const std::exception&) {
+        // 忽略异常
+    }
 }
 
 // 去除字符串首尾引号
