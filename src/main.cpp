@@ -156,8 +156,8 @@ static void drawPoseAxes(
     }
 }
 
-// 绘制检测结果
-static void drawResults(Mat& image, const vector<PoseDetection>& detections, float conf_threshold) {
+// 处理检测结果
+static void process(Mat& image, const vector<PoseDetection>& detections, float conf_threshold) {
     int obj_index = 0;
     for (const auto& det : detections) {
         if (det.confidence < conf_threshold) continue;
@@ -208,6 +208,10 @@ static void drawResults(Mat& image, const vector<PoseDetection>& detections, flo
             cv::Mat pr_world_rot_mat = coordinate_transform.eulerToRotationMatrix(pr_world_euler);
 
             // 更新滤波器
+            static struct {
+                bool flip = 0;
+                int a = 0;
+            } update_infos_static;
             auto now = std::chrono::steady_clock::now();
             if (!y_axis_filter_inited) {
                 y_axis_filter.initialize(pr_world_posi, pr_world_rot_mat);
@@ -216,7 +220,11 @@ static void drawResults(Mat& image, const vector<PoseDetection>& detections, flo
             } else {
                 float dt = std::chrono::duration<float>(now - y_axis_filter_last_time).count();
                 y_axis_filter_last_time = now;
-                y_axis_filter.update(pr_world_posi, pr_world_rot_mat, dt);
+                auto update_infos = y_axis_filter.update(pr_world_posi, pr_world_rot_mat, dt);
+                if (update_infos.jumped) {
+                    update_infos_static.flip = !update_infos_static.flip;
+                    update_infos_static.a += update_infos.jump_a;
+                }
             }
 
             // ====== 先绘制滤波后的位姿（在下层）：白色五边形 + CMY 三轴(粗线) ======
@@ -228,7 +236,10 @@ static void drawResults(Mat& image, const vector<PoseDetection>& detections, flo
             label = format("%.3f", filtered_omega);
             putText(image, label, Point(20, 160),
                 FONT_HERSHEY_SIMPLEX, 1, COLOR_WHITE, 2);
-
+            label = format("%d", update_infos_static.a);
+            putText(image, label, Point(200, 160),
+                FONT_HERSHEY_SIMPLEX, 1, update_infos_static.flip ? Scalar(255, 0, 255) : Scalar(0, 255, 0), 2);
+            
             drawPoseAxes(
                 image, filtered_pos, filtered_R,
                 COLOR_WHITE, 3,                             // 白色五边形, 线宽3
@@ -335,7 +346,7 @@ int main(int argc, char** argv) {
         double infer_ms = chrono::duration<double, milli>(end - start).count();
 
         Mat display = frame.clone();
-        drawResults(display, detections, conf_threshold);
+        process(display, detections, conf_threshold);
 
         auto now_time = chrono::steady_clock::now();
         double total_ms = chrono::duration<double, milli>(now_time - last_time).count();

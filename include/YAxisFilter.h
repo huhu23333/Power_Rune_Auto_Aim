@@ -3,6 +3,7 @@
 
 #include <opencv2/core.hpp>
 #include <Eigen/Geometry>
+#include <utility>
 
 /**
  * @brief 针对"绕物体自身 Y 轴快速旋转，位置及轴倾斜缓慢变化"的专用滤波器。
@@ -15,6 +16,9 @@
  * 
  * 绕 Y 轴旋转分量额外维护角速度状态 omega_est_，通过预测-校正实现对匀速/慢变转速
  * 的精确估计与跟踪。
+ * 
+ * 当观测跳变超过阈值时（例如由五边形对称性导致的 2π/5 整数倍跳变），
+ * 自动执行特殊预测：在正常预测基础上尝试 ±2π/5 偏移，选择最接近观测的候选姿态。
  */
 class YAxisFilter
 {
@@ -38,13 +42,18 @@ public:
      */
     void initialize(const cv::Vec3f& init_pos, const cv::Mat& init_rot);
 
+
+    struct UpdateInfos {
+        bool jumped = false;
+        int jump_a = 0;
+    };
     /**
      * @brief 核心更新函数，输入观测值和时间步长，更新内部状态
      * @param obs_pos  观测到的位置
      * @param obs_rot  观测到的姿态旋转矩阵（3x3 float）
      * @param dt       距离上一帧的时间间隔（秒），用于角速度积分预测
      */
-    void update(const cv::Vec3f& obs_pos, const cv::Mat& obs_rot, float dt);
+    UpdateInfos update(const cv::Vec3f& obs_pos, const cv::Mat& obs_rot, float dt);
 
     /**
      * @brief 获取当前滤波后的位置
@@ -72,6 +81,30 @@ private:
     // 辅助转换函数
     static Eigen::Quaternionf matToQuaternion(const cv::Mat& R);
     static cv::Mat quaternionToMat(const Eigen::Quaternionf& q);
+
+    /**
+     * @brief 计算从 R1 沿测地线旋转到 R2 的过程中，与 R3 的最小夹角（弧度）
+     * @param R1  起始旋转矩阵
+     * @param R2  终点旋转矩阵
+     * @param R3  目标旋转矩阵
+     * @return 最小夹角（弧度），范围 [0, π]
+     */
+    static float minAngleDuringRotation(const Eigen::Matrix3f& R1,
+                                         const Eigen::Matrix3f& R2,
+                                         const Eigen::Matrix3f& R3);
+
+    /**
+     * @brief 特殊预测：在正常预测 R2 的基础上，尝试 ±2π/5 偏移，选择最接近 R3 的候选
+     * @param q_R1  上一帧滤波姿态 (R1)
+     * @param q_R3  完整正常更新后的姿态 (R3)，作为目标
+     * @param omega 当前角速度估计
+     * @param dt    时间步长
+     * @return pair<候选四元数, 所选偏移系数 a∈{-1,0,1}>
+     */
+    static std::pair<Eigen::Quaternionf, int> specialPrediction(
+        const Eigen::Quaternionf& q_R1,
+        const Eigen::Quaternionf& q_R3,
+        float omega, float dt);
 
     // 状态
     cv::Vec3f p_est_;                 // 滤波位置

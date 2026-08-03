@@ -1,5 +1,6 @@
 #include "YAxisFilter.h"
 #include <cmath>
+#include <limits>
 
 // 辅助：将 OpenCV 3x3 浮点矩阵转为 Eigen 四元数
 Eigen::Quaternionf YAxisFilter::matToQuaternion(const cv::Mat& R)
@@ -42,21 +43,186 @@ void YAxisFilter::initialize(const cv::Vec3f& init_pos, const cv::Mat& init_rot)
     omega_est_ = 0.0f;
 }
 
-// 核心更新（带角速度预测-校正）
-void YAxisFilter::update(const cv::Vec3f& obs_pos, const cv::Mat& obs_rot, float dt)
+// 计算旋转矩阵到轴角的辅助函数
+static std::pair<Eigen::Vector3f, float> rotationMatrixToAxisAngle(const Eigen::Matrix3f& R)
 {
-    // 0. 如果时间步长有效，先做预测：用当前角速度估计推进绕 Y 轴的旋转
-    if (dt > 1e-6f) {
-        Eigen::Matrix3f R_est = q_est_.toRotationMatrix();
-        Eigen::Vector3f y_axis = R_est.col(1);  // 物体 Y 轴
-        // 预测：绕 Y 轴旋转 omega_est * dt
-        Eigen::AngleAxisf aa_pred(omega_est_ * dt, y_axis);
-        q_est_ = Eigen::Quaternionf(aa_pred) * q_est_;
-        q_est_.normalize();
+    float cos_theta = (R.trace() - 1.0f) / 2.0f;
+    cos_theta = std::max(-1.0f, std::min(1.0f, cos_theta));
+    float theta = std::acos(cos_theta);
+
+    Eigen::Vector3f u;
+    if (theta < 1e-6f) {
+        u = Eigen::Vector3f::UnitX();
+        theta = 0.0f;
+    } else {
+        float s = 2.0f * std::sin(theta);
+        u(0) = (R(2, 1) - R(1, 2)) / s;
+        u(1) = (R(0, 2) - R(2, 0)) / s;
+        u(2) = (R(1, 0) - R(0, 1)) / s;
+    }
+    return {u, theta};
+}
+
+// 计算从 R1 沿测地线旋转到 R2 的过程中，与 R3 的最小夹角（弧度）
+float YAxisFilter::minAngleDuringRotation(const Eigen::Matrix3f& R1,
+                                           const Eigen::Matrix3f& R2,
+                                           const Eigen::Matrix3f& R3)
+{
+    // 1. R12 = R1^T * R2, 提取轴角 (u, phi)
+    Eigen::Matrix3f R12 = R1.transpose() * R2;
+    auto [u, phi] = rotationMatrixToAxisAngle(R12);
+
+    if (phi < 1e-6f) {
+        // 测地线退化为一个点，直接返回 R1 与 R3 的夹角
+        Eigen::Matrix3f dR = R1.transpose() * R3;
+        float cos_alpha = (dR.trace() - 1.0f) / 2.0f;
+        cos_alpha = std::max(-1.0f, std::min(1.0f, cos_alpha));
+        return std::acos(cos_alpha);
     }
 
-    // 1. 将观测旋转矩阵转为四元数
+    // 2. B = R1^T * R3
+    Eigen::Matrix3f B = R1.transpose() * R3;
+
+    // 3. 系数
+    float C0 = u.transpose() * B * u;
+    float A = B.trace() - C0;
+
+    Eigen::Vector3f v;
+    v(0) = (B(2, 1) - B(1, 2)) / 2.0f;
+    v(1) = (B(0, 2) - B(2, 0)) / 2.0f;
+    v(2) = (B(1, 0) - B(0, 1)) / 2.0f;
+    float C = -2.0f * u.dot(v);
+
+    // 4. 驻点并截断到 [0, phi]
+    float x_c = std::atan2(C, A);
+    float x_star = std::max(0.0f, std::min(phi, x_c));
+
+    // 5. 最大迹值
+    float f_max = C0 + A * std::cos(x_star) + C * std::sin(x_star);
+
+    // 6. 最小夹角
+    float cos_alpha = (f_max - 1.0f) / 2.0f;
+    cos_alpha = std::max(-1.0f, std::min(1.0f, cos_alpha));
+    return std::acos(cos_alpha);
+}
+
+// 特殊预测
+std::pair<Eigen::Quaternionf, int> YAxisFilter::specialPrediction(
+    const Eigen::Quaternionf& q_R1,
+    const Eigen::Quaternionf& q_R3,
+    float omega, float dt)
+{
+    constexpr float TWO_PI_OVER_5 = 2.0f * static_cast<float>(M_PI) / 5.0f;
+
+    Eigen::Matrix3f R1 = q_R1.toRotationMatrix();
+    Eigen::Matrix3f R3 = q_R3.toRotationMatrix();
+    Eigen::Vector3f y_axis = R1.col(1);  // 物体 Y 轴在世界坐标系下的方向
+
+    // R2 = 正常预测：绕 Y 轴旋转 omega * dt
+    Eigen::AngleAxisf aa_pred(omega * dt, y_axis);
+    Eigen::Matrix3f R2 = aa_pred.toRotationMatrix() * R1;
+
+    int best_a = 0;
+    float best_angle = std::numeric_limits<float>::max();
+    Eigen::Quaternionf best_q = Eigen::Quaternionf::Identity();
+
+    for (int a = -1; a <= 1; ++a) {
+        // R2_a = R2 绕本体 Y 轴旋转 a * 2π/5
+        Eigen::AngleAxisf aa_offset(static_cast<float>(a) * TWO_PI_OVER_5,
+                                     Eigen::Vector3f::UnitY());
+        Eigen::Matrix3f R2_a = R2 * aa_offset.toRotationMatrix();
+
+        // 计算 R2_a 与 R3 的夹角
+        Eigen::Matrix3f dR = R2_a.transpose() * R3;
+        float cos_angle = (dR.trace() - 1.0f) / 2.0f;
+        cos_angle = std::max(-1.0f, std::min(1.0f, cos_angle));
+        float angle = std::acos(cos_angle);
+
+        if (angle < best_angle) {
+            best_angle = angle;
+            best_a = a;
+            Eigen::Quaternionf q_temp(R2_a);
+            best_q = q_temp.normalized();
+        }
+    }
+
+    return {best_q, best_a};
+}
+
+// 核心更新（带角速度预测-校正与五边形对称跳变检测）
+YAxisFilter::UpdateInfos YAxisFilter::update(const cv::Vec3f& obs_pos, const cv::Mat& obs_rot, float dt)
+{
+    UpdateInfos infos;
+    // 保存上一帧的姿态作为 R1（在执行任何修改之前）
+    Eigen::Quaternionf q_R1 = q_est_;
+    Eigen::Matrix3f R1 = q_R1.toRotationMatrix();
+
+    // 提前将观测转为四元数
     Eigen::Quaternionf q_meas = matToQuaternion(obs_rot);
+
+    if (dt > 1e-6f) {
+        // ====== 在临时副本上计算 R2（正常预测）和 R3（完整更新后姿态） ======
+        Eigen::Quaternionf q_temp = q_est_;
+        float omega_temp = omega_est_;
+
+        // 正常预测 → R2
+        {
+            Eigen::Matrix3f R_temp = q_temp.toRotationMatrix();
+            Eigen::Vector3f y_axis = R_temp.col(1);
+            Eigen::AngleAxisf aa(omega_temp * dt, y_axis);
+            q_temp = Eigen::Quaternionf(aa) * q_temp;
+            q_temp.normalize();
+        }
+        Eigen::Quaternionf q_R2 = q_temp;
+
+        // 完整校正 → R3（使用临时副本，不修改真实状态）
+        {
+            Eigen::Quaternionf dq = q_meas * q_temp.inverse();
+            if (dq.w() < 0.0f) {
+                dq.coeffs() = -dq.coeffs();
+            }
+            Eigen::Vector3f dtheta = 2.0f * dq.vec();
+            Eigen::Matrix3f R_temp = q_temp.toRotationMatrix();
+            Eigen::Vector3f y_axis = R_temp.col(1);
+            float spin_scalar = dtheta.dot(y_axis);
+            Eigen::Vector3f dtheta_spin = spin_scalar * y_axis;
+            Eigen::Vector3f dtheta_tilt = dtheta - dtheta_spin;
+            Eigen::Vector3f dtheta_final = alpha_slow_ * dtheta_tilt + alpha_fast_ * dtheta_spin;
+            Eigen::Quaternionf q_corr;
+            float norm = dtheta_final.norm();
+            if (norm > 1e-6f) {
+                Eigen::AngleAxisf aa(norm, dtheta_final / norm);
+                q_corr = Eigen::Quaternionf(aa);
+            } else {
+                q_corr = Eigen::Quaternionf::Identity();
+            }
+            q_temp = q_corr * q_temp;
+            q_temp.normalize();
+        }
+        Eigen::Quaternionf q_R3 = q_temp;
+
+        // ====== 判断是否需要特殊预测 ======
+        Eigen::Matrix3f R2_mat = q_R2.toRotationMatrix();
+        Eigen::Matrix3f R3_mat = q_R3.toRotationMatrix();
+        float min_angle = minAngleDuringRotation(R1, R2_mat, R3_mat);
+
+        if (min_angle > static_cast<float>(M_PI) / 5.0f) {
+            // 特殊预测：尝试 ±2π/5 偏移，选择最接近 R3 的候选
+            auto [q_candidate, a] = specialPrediction(q_R1, q_R3, omega_est_, dt);
+            q_est_ = q_candidate;
+            infos.jumped = true;
+            infos.jump_a = a;
+        } else {
+            // 正常预测
+            Eigen::Matrix3f R_est = q_est_.toRotationMatrix();
+            Eigen::Vector3f y_axis = R_est.col(1);
+            Eigen::AngleAxisf aa_pred(omega_est_ * dt, y_axis);
+            q_est_ = Eigen::Quaternionf(aa_pred) * q_est_;
+            q_est_.normalize();
+        }
+    }
+
+    // ====== 以下为步骤 2-10：基于（可能经特殊预测调整后的）预测姿态进行校正 ======
 
     // 2. 计算残差四元数（测量相对于预测后的估计）
     Eigen::Quaternionf dq = q_meas * q_est_.inverse();
@@ -101,6 +267,8 @@ void YAxisFilter::update(const cv::Vec3f& obs_pos, const cv::Mat& obs_rot, float
 
     // 10. 更新位置（慢增益）
     p_est_ += alpha_pos_ * (obs_pos - p_est_);
+
+    return infos;
 }
 
 // 获取滤波后的位置
