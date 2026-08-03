@@ -117,24 +117,24 @@ depend:
 .PHONY : depend
 
 #=============================================================================
-# Target rules for targets named yolo_pose_demo
+# Target rules for targets named power_rune_tracker_demo
 
 # Build rule for target.
-yolo_pose_demo: cmake_check_build_system
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 yolo_pose_demo
-.PHONY : yolo_pose_demo
+power_rune_tracker_demo: cmake_check_build_system
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 power_rune_tracker_demo
+.PHONY : power_rune_tracker_demo
 
 # fast build rule for target.
-yolo_pose_demo/fast:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/yolo_pose_demo.dir/build.make CMakeFiles/yolo_pose_demo.dir/build
-.PHONY : yolo_pose_demo/fast
+power_rune_tracker_demo/fast:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/power_rune_tracker_demo.dir/build.make CMakeFiles/power_rune_tracker_demo.dir/build
+.PHONY : power_rune_tracker_demo/fast
 
 src/CoordinateTransform.o: src/CoordinateTransform.cpp.o
 .PHONY : src/CoordinateTransform.o
 
 # target to build an object file
 src/CoordinateTransform.cpp.o:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/yolo_pose_demo.dir/build.make CMakeFiles/yolo_pose_demo.dir/src/CoordinateTransform.cpp.o
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/power_rune_tracker_demo.dir/build.make CMakeFiles/power_rune_tracker_demo.dir/src/CoordinateTransform.cpp.o
 .PHONY : src/CoordinateTransform.cpp.o
 
 src/CoordinateTransform.i: src/CoordinateTransform.cpp.i
@@ -142,7 +142,7 @@ src/CoordinateTransform.i: src/CoordinateTransform.cpp.i
 
 # target to preprocess a source file
 src/CoordinateTransform.cpp.i:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/yolo_pose_demo.dir/build.make CMakeFiles/yolo_pose_demo.dir/src/CoordinateTransform.cpp.i
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/power_rune_tracker_demo.dir/build.make CMakeFiles/power_rune_tracker_demo.dir/src/CoordinateTransform.cpp.i
 .PHONY : src/CoordinateTransform.cpp.i
 
 src/CoordinateTransform.s: src/CoordinateTransform.cpp.s
@@ -150,7 +150,7 @@ src/CoordinateTransform.s: src/CoordinateTransform.cpp.s
 
 # target to generate assembly for a file
 src/CoordinateTransform.cpp.s:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/yolo_pose_demo.dir/build.make CMakeFiles/yolo_pose_demo.dir/src/CoordinateTransform.cpp.s
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/power_rune_tracker_demo.dir/build.make CMakeFiles/power_rune_tracker_demo.dir/src/CoordinateTransform.cpp.s
 .PHONY : src/CoordinateTransform.cpp.s
 
 src/InteractiveInputMode.o: src/InteractiveInputMode.cpp.o
@@ -158,7 +158,7 @@ src/InteractiveInputMode.o: src/InteractiveInputMode.cpp.o
 
 # target to build an object file
 src/InteractiveInputMode.cpp.o:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/yolo_pose_demo.dir/build.make CMakeFiles/yolo_pose_demo.dir/src/InteractiveInputMode.cpp.o
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/power_rune_tracker_demo.dir/build.make CMakeFiles/power_rune_tracker_demo.dir/src/InteractiveInputMode.cpp.o
 .PHONY : src/InteractiveInputMode.cpp.o
 
 src/InteractiveInputMode.i: src/InteractiveInputMode.cpp.i
@@ -166,7 +166,7 @@ src/InteractiveInputMode.i: src/InteractiveInputMode.cpp.i
 
 # target to preprocess a source file
 src/InteractiveInputMode.cpp.i:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/yolo_pose_demo.dir/build.make CMakeFiles/yolo_pose_demo.dir/src/InteractiveInputMode.cpp.i
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/power_rune_tracker_demo.dir/build.make CMakeFiles/power_rune_tracker_demo.dir/src/InteractiveInputMode.cpp.i
 .PHONY : src/InteractiveInputMode.cpp.i
 
 src/InteractiveInputMode.s: src/InteractiveInputMode.cpp.s
@@ -174,7 +174,7 @@ src/InteractiveInputMode.s: src/InteractiveInputMode.cpp.s
 
 # target to generate assembly for a file
 src/InteractiveInputMode.cpp.s:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/yolo_pose_demo.dir/build.make CMakeFiles/yolo_pose_demo.dir/src/InteractiveInputMode.cpp.s
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/power_rune_tracker_demo.dir/build.make CMakeFiles/power_rune_tracker_demo.dir/src/InteractiveInputMode.cpp.s
 .PHONY : src/InteractiveInputMode.cpp.s
 
 src/PowerRunePoseSolver.o: src/PowerRunePoseSolver.cpp.o
@@ -182,7 +182,7 @@ src/PowerRunePoseSolver.o: src/PowerRunePoseSolver.cpp.o
 
 # target to build an object file
 src/PowerRunePoseSolver.cpp.o:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/yolo_pose_demo.dir/build.make CMakeFiles/yolo_pose_demo.dir/src/PowerRunePoseSolver.cpp.o
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/power_rune_tracker_demo.dir/build.make CMakeFiles/power_rune_tracker_demo.dir/src/PowerRunePoseSolver.cpp.o
 .PHONY : src/PowerRunePoseSolver.cpp.o
 
 src/PowerRunePoseSolver.i: src/PowerRunePoseSolver.cpp.i
@@ -190,7 +190,7 @@ src/PowerRunePoseSolver.i: src/PowerRunePoseSolver.cpp.i
 
 # target to preprocess a source file
 src/PowerRunePoseSolver.cpp.i:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/yolo_pose_demo.dir/build.make CMakeFiles/yolo_pose_demo.dir/src/PowerRunePoseSolver.cpp.i
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/power_rune_tracker_demo.dir/build.make CMakeFiles/power_rune_tracker_demo.dir/src/PowerRunePoseSolver.cpp.i
 .PHONY : src/PowerRunePoseSolver.cpp.i
 
 src/PowerRunePoseSolver.s: src/PowerRunePoseSolver.cpp.s
@@ -198,7 +198,7 @@ src/PowerRunePoseSolver.s: src/PowerRunePoseSolver.cpp.s
 
 # target to generate assembly for a file
 src/PowerRunePoseSolver.cpp.s:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/yolo_pose_demo.dir/build.make CMakeFiles/yolo_pose_demo.dir/src/PowerRunePoseSolver.cpp.s
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/power_rune_tracker_demo.dir/build.make CMakeFiles/power_rune_tracker_demo.dir/src/PowerRunePoseSolver.cpp.s
 .PHONY : src/PowerRunePoseSolver.cpp.s
 
 src/VideoInputMode.o: src/VideoInputMode.cpp.o
@@ -206,7 +206,7 @@ src/VideoInputMode.o: src/VideoInputMode.cpp.o
 
 # target to build an object file
 src/VideoInputMode.cpp.o:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/yolo_pose_demo.dir/build.make CMakeFiles/yolo_pose_demo.dir/src/VideoInputMode.cpp.o
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/power_rune_tracker_demo.dir/build.make CMakeFiles/power_rune_tracker_demo.dir/src/VideoInputMode.cpp.o
 .PHONY : src/VideoInputMode.cpp.o
 
 src/VideoInputMode.i: src/VideoInputMode.cpp.i
@@ -214,7 +214,7 @@ src/VideoInputMode.i: src/VideoInputMode.cpp.i
 
 # target to preprocess a source file
 src/VideoInputMode.cpp.i:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/yolo_pose_demo.dir/build.make CMakeFiles/yolo_pose_demo.dir/src/VideoInputMode.cpp.i
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/power_rune_tracker_demo.dir/build.make CMakeFiles/power_rune_tracker_demo.dir/src/VideoInputMode.cpp.i
 .PHONY : src/VideoInputMode.cpp.i
 
 src/VideoInputMode.s: src/VideoInputMode.cpp.s
@@ -222,7 +222,7 @@ src/VideoInputMode.s: src/VideoInputMode.cpp.s
 
 # target to generate assembly for a file
 src/VideoInputMode.cpp.s:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/yolo_pose_demo.dir/build.make CMakeFiles/yolo_pose_demo.dir/src/VideoInputMode.cpp.s
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/power_rune_tracker_demo.dir/build.make CMakeFiles/power_rune_tracker_demo.dir/src/VideoInputMode.cpp.s
 .PHONY : src/VideoInputMode.cpp.s
 
 src/YAxisFilter.o: src/YAxisFilter.cpp.o
@@ -230,7 +230,7 @@ src/YAxisFilter.o: src/YAxisFilter.cpp.o
 
 # target to build an object file
 src/YAxisFilter.cpp.o:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/yolo_pose_demo.dir/build.make CMakeFiles/yolo_pose_demo.dir/src/YAxisFilter.cpp.o
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/power_rune_tracker_demo.dir/build.make CMakeFiles/power_rune_tracker_demo.dir/src/YAxisFilter.cpp.o
 .PHONY : src/YAxisFilter.cpp.o
 
 src/YAxisFilter.i: src/YAxisFilter.cpp.i
@@ -238,7 +238,7 @@ src/YAxisFilter.i: src/YAxisFilter.cpp.i
 
 # target to preprocess a source file
 src/YAxisFilter.cpp.i:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/yolo_pose_demo.dir/build.make CMakeFiles/yolo_pose_demo.dir/src/YAxisFilter.cpp.i
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/power_rune_tracker_demo.dir/build.make CMakeFiles/power_rune_tracker_demo.dir/src/YAxisFilter.cpp.i
 .PHONY : src/YAxisFilter.cpp.i
 
 src/YAxisFilter.s: src/YAxisFilter.cpp.s
@@ -246,7 +246,7 @@ src/YAxisFilter.s: src/YAxisFilter.cpp.s
 
 # target to generate assembly for a file
 src/YAxisFilter.cpp.s:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/yolo_pose_demo.dir/build.make CMakeFiles/yolo_pose_demo.dir/src/YAxisFilter.cpp.s
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/power_rune_tracker_demo.dir/build.make CMakeFiles/power_rune_tracker_demo.dir/src/YAxisFilter.cpp.s
 .PHONY : src/YAxisFilter.cpp.s
 
 src/YoloPoseInfer.o: src/YoloPoseInfer.cpp.o
@@ -254,7 +254,7 @@ src/YoloPoseInfer.o: src/YoloPoseInfer.cpp.o
 
 # target to build an object file
 src/YoloPoseInfer.cpp.o:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/yolo_pose_demo.dir/build.make CMakeFiles/yolo_pose_demo.dir/src/YoloPoseInfer.cpp.o
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/power_rune_tracker_demo.dir/build.make CMakeFiles/power_rune_tracker_demo.dir/src/YoloPoseInfer.cpp.o
 .PHONY : src/YoloPoseInfer.cpp.o
 
 src/YoloPoseInfer.i: src/YoloPoseInfer.cpp.i
@@ -262,7 +262,7 @@ src/YoloPoseInfer.i: src/YoloPoseInfer.cpp.i
 
 # target to preprocess a source file
 src/YoloPoseInfer.cpp.i:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/yolo_pose_demo.dir/build.make CMakeFiles/yolo_pose_demo.dir/src/YoloPoseInfer.cpp.i
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/power_rune_tracker_demo.dir/build.make CMakeFiles/power_rune_tracker_demo.dir/src/YoloPoseInfer.cpp.i
 .PHONY : src/YoloPoseInfer.cpp.i
 
 src/YoloPoseInfer.s: src/YoloPoseInfer.cpp.s
@@ -270,7 +270,7 @@ src/YoloPoseInfer.s: src/YoloPoseInfer.cpp.s
 
 # target to generate assembly for a file
 src/YoloPoseInfer.cpp.s:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/yolo_pose_demo.dir/build.make CMakeFiles/yolo_pose_demo.dir/src/YoloPoseInfer.cpp.s
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/power_rune_tracker_demo.dir/build.make CMakeFiles/power_rune_tracker_demo.dir/src/YoloPoseInfer.cpp.s
 .PHONY : src/YoloPoseInfer.cpp.s
 
 src/main.o: src/main.cpp.o
@@ -278,7 +278,7 @@ src/main.o: src/main.cpp.o
 
 # target to build an object file
 src/main.cpp.o:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/yolo_pose_demo.dir/build.make CMakeFiles/yolo_pose_demo.dir/src/main.cpp.o
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/power_rune_tracker_demo.dir/build.make CMakeFiles/power_rune_tracker_demo.dir/src/main.cpp.o
 .PHONY : src/main.cpp.o
 
 src/main.i: src/main.cpp.i
@@ -286,7 +286,7 @@ src/main.i: src/main.cpp.i
 
 # target to preprocess a source file
 src/main.cpp.i:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/yolo_pose_demo.dir/build.make CMakeFiles/yolo_pose_demo.dir/src/main.cpp.i
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/power_rune_tracker_demo.dir/build.make CMakeFiles/power_rune_tracker_demo.dir/src/main.cpp.i
 .PHONY : src/main.cpp.i
 
 src/main.s: src/main.cpp.s
@@ -294,7 +294,7 @@ src/main.s: src/main.cpp.s
 
 # target to generate assembly for a file
 src/main.cpp.s:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/yolo_pose_demo.dir/build.make CMakeFiles/yolo_pose_demo.dir/src/main.cpp.s
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/power_rune_tracker_demo.dir/build.make CMakeFiles/power_rune_tracker_demo.dir/src/main.cpp.s
 .PHONY : src/main.cpp.s
 
 # Help Target
@@ -305,7 +305,7 @@ help:
 	@echo "... depend"
 	@echo "... edit_cache"
 	@echo "... rebuild_cache"
-	@echo "... yolo_pose_demo"
+	@echo "... power_rune_tracker_demo"
 	@echo "... src/CoordinateTransform.o"
 	@echo "... src/CoordinateTransform.i"
 	@echo "... src/CoordinateTransform.s"

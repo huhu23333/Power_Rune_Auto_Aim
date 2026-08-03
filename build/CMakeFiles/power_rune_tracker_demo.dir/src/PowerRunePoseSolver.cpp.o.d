@@ -1,7 +1,7 @@
-CMakeFiles/yolo_pose_demo.dir/src/CoordinateTransform.cpp.o: \
- /home/huhu233/rm2027/Power_Rune_Auto_Aim/src/CoordinateTransform.cpp \
+CMakeFiles/power_rune_tracker_demo.dir/src/PowerRunePoseSolver.cpp.o: \
+ /home/huhu233/rm2027/Power_Rune_Auto_Aim/src/PowerRunePoseSolver.cpp \
  /usr/include/stdc-predef.h \
- /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/CoordinateTransform.h \
+ /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/PowerRunePoseSolver.h \
  /usr/include/opencv4/opencv2/opencv.hpp \
  /usr/include/opencv4/opencv2/opencv_modules.hpp \
  /usr/include/opencv4/opencv2/core.hpp \
@@ -354,4 +354,91 @@ CMakeFiles/yolo_pose_demo.dir/src/CoordinateTransform.cpp.o: \
  /usr/include/opencv4/opencv2/stitching/detail/camera.hpp \
  /usr/include/opencv4/opencv2/video.hpp \
  /usr/include/opencv4/opencv2/video/tracking.hpp \
- /usr/include/opencv4/opencv2/video/background_segm.hpp
+ /usr/include/opencv4/opencv2/video/background_segm.hpp \
+ /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/YoloPoseInfer.h \
+ /usr/include/openvino/openvino.hpp /usr/include/openvino/core/core.hpp \
+ /usr/include/openvino/core/attribute_adapter.hpp \
+ /usr/include/openvino/core/any.hpp /usr/include/c++/11/typeindex \
+ /usr/include/openvino/core/attribute_visitor.hpp \
+ /usr/include/openvino/core/type.hpp \
+ /usr/include/openvino/core/core_visibility.hpp \
+ /usr/include/openvino/core/visibility.hpp \
+ /usr/include/openvino/core/except.hpp \
+ /usr/include/openvino/core/deprecated.hpp \
+ /usr/include/openvino/core/runtime_attribute.hpp \
+ /usr/include/openvino/core/node_vector.hpp \
+ /usr/include/openvino/core/rtti.hpp \
+ /usr/include/openvino/core/enum_names.hpp \
+ /usr/include/openvino/core/axis_set.hpp \
+ /usr/include/openvino/core/axis_vector.hpp \
+ /usr/include/openvino/core/coordinate.hpp \
+ /usr/include/openvino/core/shape.hpp /usr/include/c++/11/numeric \
+ /usr/include/c++/11/bits/stl_numeric.h \
+ /usr/include/c++/11/pstl/glue_numeric_defs.h \
+ /usr/include/openvino/core/strides.hpp \
+ /usr/include/openvino/core/coordinate_diff.hpp \
+ /usr/include/openvino/core/dimension.hpp \
+ /usr/include/openvino/core/interval.hpp \
+ /usr/include/openvino/core/enum_mask.hpp \
+ /usr/include/openvino/core/graph_util.hpp /usr/include/c++/11/stack \
+ /usr/include/c++/11/bits/stl_stack.h /usr/include/c++/11/unordered_set \
+ /usr/include/c++/11/bits/unordered_set.h \
+ /usr/include/openvino/core/model.hpp /usr/include/c++/11/atomic \
+ /usr/include/openvino/core/node.hpp \
+ /usr/include/openvino/core/descriptor/input.hpp \
+ /usr/include/openvino/core/descriptor/tensor.hpp \
+ /usr/include/openvino/core/partial_shape.hpp \
+ /usr/include/openvino/core/rank.hpp \
+ /usr/include/openvino/op/util/attr_types.hpp \
+ /usr/include/openvino/core/type/element_type.hpp \
+ /usr/include/openvino/core/type/bfloat16.hpp \
+ /usr/include/openvino/core/type/float16.hpp \
+ /usr/include/openvino/core/type/float8_e4m3.hpp \
+ /usr/include/openvino/core/type/float8_e5m2.hpp \
+ /usr/include/openvino/runtime/tensor.hpp \
+ /usr/include/openvino/runtime/allocator.hpp \
+ /usr/include/openvino/core/descriptor/output.hpp \
+ /usr/include/openvino/core/node_output.hpp \
+ /usr/include/openvino/core/node_input.hpp \
+ /usr/include/openvino/op/util/variable.hpp \
+ /usr/include/openvino/op/util/variable_value.hpp \
+ /usr/include/openvino/op/assign.hpp \
+ /usr/include/openvino/op/util/assign_base.hpp \
+ /usr/include/openvino/op/sink.hpp /usr/include/openvino/op/op.hpp \
+ /usr/include/openvino/op/util/variable_extension.hpp \
+ /usr/include/openvino/op/parameter.hpp \
+ /usr/include/openvino/core/layout.hpp \
+ /usr/include/openvino/op/read_value.hpp \
+ /usr/include/openvino/op/util/read_value_base.hpp \
+ /usr/include/openvino/op/result.hpp \
+ /usr/include/openvino/pass/serialize.hpp \
+ /usr/include/openvino/opsets/opset.hpp \
+ /usr/include/openvino/pass/pass.hpp \
+ /usr/include/openvino/pass/pass_config.hpp \
+ /usr/include/openvino/core/rt_info.hpp \
+ /usr/include/openvino/core/version.hpp \
+ /usr/include/openvino/core/preprocess/color_format.hpp \
+ /usr/include/openvino/core/preprocess/input_info.hpp \
+ /usr/include/openvino/core/preprocess/input_model_info.hpp \
+ /usr/include/openvino/core/preprocess/input_tensor_info.hpp \
+ /usr/include/openvino/core/preprocess/preprocess_steps.hpp \
+ /usr/include/openvino/core/preprocess/resize_algorithm.hpp \
+ /usr/include/openvino/core/preprocess/output_info.hpp \
+ /usr/include/openvino/core/preprocess/output_model_info.hpp \
+ /usr/include/openvino/core/preprocess/output_tensor_info.hpp \
+ /usr/include/openvino/core/preprocess/postprocess_steps.hpp \
+ /usr/include/openvino/core/preprocess/pre_post_process.hpp \
+ /usr/include/openvino/core/type/element_type_traits.hpp \
+ /usr/include/openvino/runtime/runtime.hpp \
+ /usr/include/openvino/runtime/core.hpp \
+ /usr/include/openvino/core/extension.hpp \
+ /usr/include/openvino/core/op_extension.hpp \
+ /usr/include/openvino/runtime/common.hpp \
+ /usr/include/openvino/runtime/compiled_model.hpp \
+ /usr/include/openvino/runtime/infer_request.hpp \
+ /usr/include/openvino/runtime/profiling_info.hpp \
+ /usr/include/openvino/runtime/variable_state.hpp \
+ /usr/include/openvino/runtime/properties.hpp \
+ /usr/include/openvino/runtime/remote_context.hpp \
+ /usr/include/openvino/runtime/remote_tensor.hpp \
+ /home/huhu233/rm2027/Power_Rune_Auto_Aim/generated_code/world_keypoints.hpp

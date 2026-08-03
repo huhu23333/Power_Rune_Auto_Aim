@@ -63,7 +63,7 @@ CMAKE_BINARY_DIR = /home/huhu233/rm2027/Power_Rune_Auto_Aim/build
 # Directory level rules for the build root directory
 
 # The main recursive "all" target.
-all: CMakeFiles/yolo_pose_demo.dir/all
+all: CMakeFiles/power_rune_tracker_demo.dir/all
 .PHONY : all
 
 # The main recursive "preinstall" target.
@@ -71,34 +71,34 @@ preinstall:
 .PHONY : preinstall
 
 # The main recursive "clean" target.
-clean: CMakeFiles/yolo_pose_demo.dir/clean
+clean: CMakeFiles/power_rune_tracker_demo.dir/clean
 .PHONY : clean
 
 #=============================================================================
-# Target rules for target CMakeFiles/yolo_pose_demo.dir
+# Target rules for target CMakeFiles/power_rune_tracker_demo.dir
 
 # All Build rule for target.
-CMakeFiles/yolo_pose_demo.dir/all:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/yolo_pose_demo.dir/build.make CMakeFiles/yolo_pose_demo.dir/depend
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/yolo_pose_demo.dir/build.make CMakeFiles/yolo_pose_demo.dir/build
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --progress-dir=/home/huhu233/rm2027/Power_Rune_Auto_Aim/build/CMakeFiles --progress-num=1,2,3,4,5,6,7,8 "Built target yolo_pose_demo"
-.PHONY : CMakeFiles/yolo_pose_demo.dir/all
+CMakeFiles/power_rune_tracker_demo.dir/all:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/power_rune_tracker_demo.dir/build.make CMakeFiles/power_rune_tracker_demo.dir/depend
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/power_rune_tracker_demo.dir/build.make CMakeFiles/power_rune_tracker_demo.dir/build
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --progress-dir=/home/huhu233/rm2027/Power_Rune_Auto_Aim/build/CMakeFiles --progress-num=1,2,3,4,5,6,7,8 "Built target power_rune_tracker_demo"
+.PHONY : CMakeFiles/power_rune_tracker_demo.dir/all
 
 # Build rule for subdir invocation for target.
-CMakeFiles/yolo_pose_demo.dir/rule: cmake_check_build_system
+CMakeFiles/power_rune_tracker_demo.dir/rule: cmake_check_build_system
 	$(CMAKE_COMMAND) -E cmake_progress_start /home/huhu233/rm2027/Power_Rune_Auto_Aim/build/CMakeFiles 8
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 CMakeFiles/yolo_pose_demo.dir/all
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 CMakeFiles/power_rune_tracker_demo.dir/all
 	$(CMAKE_COMMAND) -E cmake_progress_start /home/huhu233/rm2027/Power_Rune_Auto_Aim/build/CMakeFiles 0
-.PHONY : CMakeFiles/yolo_pose_demo.dir/rule
+.PHONY : CMakeFiles/power_rune_tracker_demo.dir/rule
 
 # Convenience name for target.
-yolo_pose_demo: CMakeFiles/yolo_pose_demo.dir/rule
-.PHONY : yolo_pose_demo
+power_rune_tracker_demo: CMakeFiles/power_rune_tracker_demo.dir/rule
+.PHONY : power_rune_tracker_demo
 
 # clean rule for target.
-CMakeFiles/yolo_pose_demo.dir/clean:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/yolo_pose_demo.dir/build.make CMakeFiles/yolo_pose_demo.dir/clean
-.PHONY : CMakeFiles/yolo_pose_demo.dir/clean
+CMakeFiles/power_rune_tracker_demo.dir/clean:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/power_rune_tracker_demo.dir/build.make CMakeFiles/power_rune_tracker_demo.dir/clean
+.PHONY : CMakeFiles/power_rune_tracker_demo.dir/clean
 
 #=============================================================================
 # Special targets to cleanup operation of make.

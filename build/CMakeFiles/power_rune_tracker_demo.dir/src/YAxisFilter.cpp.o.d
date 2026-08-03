@@ -1,4 +1,4 @@
-CMakeFiles/yolo_pose_demo.dir/src/YAxisFilter.cpp.o: \
+CMakeFiles/power_rune_tracker_demo.dir/src/YAxisFilter.cpp.o: \
  /home/huhu233/rm2027/Power_Rune_Auto_Aim/src/YAxisFilter.cpp \
  /usr/include/stdc-predef.h \
  /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/YAxisFilter.h \

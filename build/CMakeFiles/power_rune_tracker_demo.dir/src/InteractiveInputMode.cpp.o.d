@@ -1,7 +1,7 @@
-CMakeFiles/yolo_pose_demo.dir/src/VideoInputMode.cpp.o: \
- /home/huhu233/rm2027/Power_Rune_Auto_Aim/src/VideoInputMode.cpp \
+CMakeFiles/power_rune_tracker_demo.dir/src/InteractiveInputMode.cpp.o: \
+ /home/huhu233/rm2027/Power_Rune_Auto_Aim/src/InteractiveInputMode.cpp \
  /usr/include/stdc-predef.h \
- /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/VideoInputMode.h \
+ /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/InteractiveInputMode.h \
  /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/IInputMode.h \
  /usr/include/opencv4/opencv2/opencv.hpp \
  /usr/include/opencv4/opencv2/opencv_modules.hpp \

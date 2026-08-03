@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(YoloPoseDemo)
+project(PowerRuneAutoAim)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED True)
@@ -30,13 +30,9 @@ set(SOURCES
     src/YAxisFilter.cpp
 )
 
-add_executable(yolo_pose_demo ${SOURCES})
+add_executable(power_rune_tracker_demo ${SOURCES})
 
-target_link_libraries(yolo_pose_demo
+target_link_libraries(power_rune_tracker_demo
     ${OpenCV_LIBS}
     openvino::runtime
 )
-
-# # 可选：安装规则
-# install(TARGETS yolo_pose_demo RUNTIME DESTINATION bin)
-# install(DIRECTORY Model/ DESTINATION bin/Model)

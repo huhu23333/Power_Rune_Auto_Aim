@@ -145,7 +145,7 @@ CMAKE_PROJECT_DESCRIPTION:STATIC=
 CMAKE_PROJECT_HOMEPAGE_URL:STATIC=
 
 //Value Computed by CMake
-CMAKE_PROJECT_NAME:STATIC=YoloPoseDemo
+CMAKE_PROJECT_NAME:STATIC=PowerRuneAutoAim
 
 //Path to a program.
 CMAKE_RANLIB:FILEPATH=/usr/bin/ranlib
@@ -219,13 +219,13 @@ OpenCV_DIR:PATH=/usr/lib/x86_64-linux-gnu/cmake/opencv4
 OpenVINO_DIR:PATH=/usr/lib/cmake/openvino2024.0.0
 
 //Value Computed by CMake
-YoloPoseDemo_BINARY_DIR:STATIC=/home/huhu233/rm2027/Power_Rune_Auto_Aim/build
+PowerRuneAutoAim_BINARY_DIR:STATIC=/home/huhu233/rm2027/Power_Rune_Auto_Aim/build
 
 //Value Computed by CMake
-YoloPoseDemo_IS_TOP_LEVEL:STATIC=ON
+PowerRuneAutoAim_IS_TOP_LEVEL:STATIC=ON
 
 //Value Computed by CMake
-YoloPoseDemo_SOURCE_DIR:STATIC=/home/huhu233/rm2027/Power_Rune_Auto_Aim
+PowerRuneAutoAim_SOURCE_DIR:STATIC=/home/huhu233/rm2027/Power_Rune_Auto_Aim
 
 
 ########################
