@@ -1,5 +1,7 @@
 一个基于yolo-pose的能量机关识别及预测模块
 
+模型训练数据及generated_code中的坐标数据来自 https://github.com/huhu23333/RM_Power_Rune_Sim 生成
+
 使用openvino进行推理，可参考 https://github.com/huhu23333/RobotDetectionModel 中的部分安装openvino及Intel GPU驱动
 
 编译后需在工作空间根目录下运行
