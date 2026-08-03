@@ -10,29 +10,29 @@ public:
     ~CoordinateTransform() {}
 
     // 从PnP结果提取欧拉角和位置 (输入cv::Mat rvec/tvec, 输出cv::Vec3f)
-    cv::Vec3f pnpRvecToEuler(cv::Mat rvec);
-    cv::Vec3f pnpTvecToPosi(cv::Mat tvec);
+    static cv::Vec3f pnpRvecToEuler(cv::Mat rvec);
+    static cv::Vec3f pnpTvecToPosi(cv::Mat tvec);
 
     // 欧拉角与旋转矩阵互转
-    cv::Mat  eulerToRotationMatrix(float yaw, float pitch, float roll);
-    cv::Mat  eulerToRotationMatrix(cv::Vec3f euler) {
+    static cv::Mat eulerToRotationMatrix(float yaw, float pitch, float roll);
+    static cv::Mat eulerToRotationMatrix(cv::Vec3f euler) {
         return eulerToRotationMatrix(euler[0], euler[1], euler[2]);
     }
-    cv::Vec3f rotationMatrixToEuler(cv::Mat R);
+    static cv::Vec3f rotationMatrixToEuler(cv::Mat R);
 
     void updateCamOrientation(float yaw, float pitch, float roll);
     void updateCamPosition(float x, float y, float z);
 
-    cv::Vec3f getCamOrientation();
-    cv::Vec3f getCamPosition();
+    cv::Vec3f getCamOrientation() const;
+    cv::Vec3f getCamPosition() const;
 
     // 坐标系转换
-    cv::Vec3f pnpToCam_posi(cv::Vec3f posi_pnp);
-    cv::Vec3f camToPnp_posi(cv::Vec3f posi_cam);
-    cv::Vec3f camToWorld_posi(cv::Vec3f posi_cam);
-    cv::Vec3f worldToCam_posi(cv::Vec3f posi_world);
-    cv::Vec3f camToWorld_euler(cv::Vec3f euler_cam);
-    cv::Vec3f worldToCam_euler(cv::Vec3f euler_world);
+    static cv::Vec3f pnpToCam_posi(cv::Vec3f posi_pnp);
+    static cv::Vec3f camToPnp_posi(cv::Vec3f posi_cam);
+    cv::Vec3f camToWorld_posi(cv::Vec3f posi_cam) const;
+    cv::Vec3f worldToCam_posi(cv::Vec3f posi_world) const;
+    cv::Vec3f camToWorld_euler(cv::Vec3f euler_cam) const;
+    cv::Vec3f worldToCam_euler(cv::Vec3f euler_world) const;
 
 private:
     float camera_yaw;

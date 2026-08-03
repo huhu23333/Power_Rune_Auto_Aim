@@ -86,11 +86,11 @@ void CoordinateTransform::updateCamPosition(float x, float y, float z) {
     camera_z = z;
 }
 
-cv::Vec3f CoordinateTransform::getCamOrientation() {
+cv::Vec3f CoordinateTransform::getCamOrientation() const {
     return cv::Vec3f(camera_yaw, camera_pitch, camera_roll);
 }
 
-cv::Vec3f CoordinateTransform::getCamPosition() {
+cv::Vec3f CoordinateTransform::getCamPosition() const {
     return cv::Vec3f(camera_x, camera_y, camera_z);
 }
 
@@ -102,7 +102,7 @@ cv::Vec3f CoordinateTransform::camToPnp_posi(cv::Vec3f posi_cam) {
     return cv::Vec3f(posi_cam[0], -posi_cam[2], posi_cam[1]);
 }
 
-cv::Vec3f CoordinateTransform::camToWorld_posi(cv::Vec3f posi_cam) {
+cv::Vec3f CoordinateTransform::camToWorld_posi(cv::Vec3f posi_cam) const {
     cv::Mat R = eulerToRotationMatrix(camera_yaw, camera_pitch, camera_roll);
     cv::Mat v = (cv::Mat_<float>(3, 1) << posi_cam[0], posi_cam[1], posi_cam[2]);
     cv::Mat v_rotated = R * v;
@@ -113,7 +113,7 @@ cv::Vec3f CoordinateTransform::camToWorld_posi(cv::Vec3f posi_cam) {
     );
 }
 
-cv::Vec3f CoordinateTransform::worldToCam_posi(cv::Vec3f posi_world) {
+cv::Vec3f CoordinateTransform::worldToCam_posi(cv::Vec3f posi_world) const {
     cv::Mat R = eulerToRotationMatrix(camera_yaw, camera_pitch, camera_roll);
     cv::Mat v = (cv::Mat_<float>(3, 1) <<
         posi_world[0] - camera_x,
@@ -128,14 +128,14 @@ cv::Vec3f CoordinateTransform::worldToCam_posi(cv::Vec3f posi_world) {
     );
 }
 
-cv::Vec3f CoordinateTransform::camToWorld_euler(cv::Vec3f euler_cam) {
+cv::Vec3f CoordinateTransform::camToWorld_euler(cv::Vec3f euler_cam) const {
     cv::Mat camRotationMatrix = eulerToRotationMatrix(camera_yaw, camera_pitch, camera_roll);
     cv::Mat objectRotationMatrix = eulerToRotationMatrix(euler_cam[0], euler_cam[1], euler_cam[2]);
     cv::Mat worldRotationMatrix = camRotationMatrix * objectRotationMatrix;
     return rotationMatrixToEuler(worldRotationMatrix);
 }
 
-cv::Vec3f CoordinateTransform::worldToCam_euler(cv::Vec3f euler_world) {
+cv::Vec3f CoordinateTransform::worldToCam_euler(cv::Vec3f euler_world) const {
     cv::Mat camRotationMatrix = eulerToRotationMatrix(camera_yaw, camera_pitch, camera_roll);
     cv::Mat camRotationMatrixInv = camRotationMatrix.t();
     cv::Mat objectRotationMatrix = eulerToRotationMatrix(euler_world[0], euler_world[1], euler_world[2]);

@@ -50,21 +50,10 @@ static const CameraIntrinsics intrinsics{
     1920, 1080
 };
 
-static const DistortionCoefficients distortion{0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
-
-// 位姿解算器（全局单例）
-static const PowerRunePoseSolver pose_solver(intrinsics, distortion);
-
-CoordinateTransform coordinate_transform;
-
-YAxisFilter y_axis_filter;
-bool y_axis_filter_inited = false;
-std::chrono::steady_clock::time_point y_axis_filter_last_time;
-
 // ==================== 五边形生成 ====================
 static std::vector<cv::Point3f> generatePentagonPoints() {
     constexpr float PI = 3.14159265358979323846f;
-    constexpr float radius = 0.6996f;
+    constexpr float radius = 0.7f;
     constexpr float angle_step = 2.0f * PI / 5.0f;
     std::vector<cv::Point3f> pts;
     for (int i = 0; i < 5; ++i) {
@@ -93,10 +82,12 @@ static void drawPoseAxes(
     const std::array<cv::Scalar, 3>& axis_colors,
     int axis_thickness,
     const cv::Scalar& center_color,
-    int center_radius)
+    int center_radius,
+    const CoordinateTransform& coordinate_transform,
+    const PowerRunePoseSolver& pose_solver)
 {
     // 将世界坐标点投影到图像平面的辅助函数
-    auto worldToImage = [](const cv::Vec3f& p_world) -> cv::Point2f {
+    auto worldToImage = [&](const cv::Vec3f& p_world) -> cv::Point2f {
         cv::Vec3f p_cam = coordinate_transform.worldToCam_posi(p_world);
         cv::Vec3f p_pnp = coordinate_transform.camToPnp_posi(p_cam);
         std::vector<cv::Point2f> proj = pose_solver.projectPoints({
@@ -157,7 +148,19 @@ static void drawPoseAxes(
 }
 
 // 处理检测结果
-static void process(Mat& image, const vector<PoseDetection>& detections, float conf_threshold) {
+static void process(Mat& image, const vector<PoseDetection>& detections, float conf_threshold, const chrono::steady_clock::time_point time) {
+    
+    static const DistortionCoefficients distortion{0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+    static const PowerRunePoseSolver pose_solver(intrinsics, distortion);
+    static CoordinateTransform coordinate_transform;
+    static YAxisFilter y_axis_filter;
+    static bool y_axis_filter_inited = false;
+    static std::chrono::steady_clock::time_point y_axis_filter_last_time;
+
+    // 动态设置参数（占位符）
+    coordinate_transform.updateCamOrientation(0.0f, 0.0f, 0.0f);
+    coordinate_transform.updateCamPosition(0.0f, 0.0f, 0.0f);
+    
     int obj_index = 0;
     for (const auto& det : detections) {
         if (det.confidence < conf_threshold) continue;
@@ -212,7 +215,7 @@ static void process(Mat& image, const vector<PoseDetection>& detections, float c
                 bool flip = 0;
                 int a = 0;
             } update_infos_static;
-            auto now = std::chrono::steady_clock::now();
+            auto now = time;
             if (!y_axis_filter_inited) {
                 y_axis_filter.initialize(pr_world_posi, pr_world_rot_mat);
                 y_axis_filter_inited = true;
@@ -246,7 +249,8 @@ static void process(Mat& image, const vector<PoseDetection>& detections, float c
                 {cv::Scalar(0, 255, 255),
                  cv::Scalar(255, 0, 255),
                  cv::Scalar(255, 255, 0)}, 5,                // CMY 三轴, 线宽5
-                COLOR_WHITE, 7                               // 白色中心点, 半径7
+                COLOR_WHITE, 7,                               // 白色中心点, 半径7
+                coordinate_transform, pose_solver
             );
 
             drawPoseAxes(
@@ -255,7 +259,8 @@ static void process(Mat& image, const vector<PoseDetection>& detections, float c
                 {cv::Scalar(0, 255, 255),
                  cv::Scalar(255, 0, 255),
                  cv::Scalar(255, 255, 0)}, 2,                // CMY 三轴, 线宽2
-                COLOR_WHITE, 5                               // 白色中心点, 半径5
+                COLOR_WHITE, 5,                               // 白色中心点, 半径5
+                coordinate_transform, pose_solver
             );
 
             // ====== 后绘制滤波前的位姿（在上层）：灰色五边形 + RGB 三轴(细线) ======
@@ -265,7 +270,8 @@ static void process(Mat& image, const vector<PoseDetection>& detections, float c
                 {cv::Scalar(255, 0, 0),
                  cv::Scalar(0, 255, 0),
                  cv::Scalar(0, 0, 255)}, 2,                  // RGB 三轴, 线宽2
-                COLOR_GRAY, 5                                // 灰色中心点, 半径5
+                COLOR_GRAY, 5,                                // 灰色中心点, 半径5
+                coordinate_transform, pose_solver
             );
 
         } else {
@@ -333,24 +339,20 @@ int main(int argc, char** argv) {
     int last_wait_key_delay = 0;
     while (input_mode->getNextFrame(frame)) {
         auto time_for_wait_key = chrono::steady_clock::now();
+        auto time = chrono::steady_clock::now();
 
         if (frame.empty()) continue;
 
-        // 动态设置参数（占位符）
-        coordinate_transform.updateCamOrientation(0.0f, 0.0f, 0.0f);
-        coordinate_transform.updateCamPosition(0.0f, 0.0f, 0.0f);
-
-        auto start = chrono::steady_clock::now();
+        auto infer_start = chrono::steady_clock::now();
         vector<PoseDetection> detections = infer.infer(frame, conf_threshold);
-        auto end = chrono::steady_clock::now();
-        double infer_ms = chrono::duration<double, milli>(end - start).count();
+        auto infer_end = chrono::steady_clock::now();
+        double infer_ms = chrono::duration<double, milli>(infer_end - infer_start).count();
 
         Mat display = frame.clone();
-        process(display, detections, conf_threshold);
+        process(display, detections, conf_threshold, time);
 
-        auto now_time = chrono::steady_clock::now();
-        double total_ms = chrono::duration<double, milli>(now_time - last_time).count();
-        last_time = now_time;
+        double total_ms = chrono::duration<double, milli>(time - last_time).count();
+        last_time = time;
 
         string info;
         if (total_ms > 0.0) {
