@@ -109,6 +109,7 @@ static void drawPoseAxes(
             cv::Point2f img_pt = worldToImage(world_pt);
             pentagon_img.push_back(img_pt);
         }
+        if (pentagon_thickness)
         for (size_t j = 0; j < pentagon_img.size(); ++j) {
             size_t next = (j + 1) % pentagon_img.size();
             cv::line(image, pentagon_img[j], pentagon_img[next], pentagon_color, pentagon_thickness);
@@ -117,7 +118,7 @@ static void drawPoseAxes(
 
     // 绘制中心点（世界坐标原点 = world_pos）
     cv::Point2f center_img = worldToImage(world_pos);
-    if (center_img.x >= 0) {
+    if (center_img.x >= 0 && axis_thickness) {
         cv::circle(image, center_img, center_radius, center_color, -1);
     }
 
@@ -128,6 +129,7 @@ static void drawPoseAxes(
         cv::Vec3f(0.0f, 0.0f, 1.0f)
     };
 
+    if (axis_thickness)
     for (int i = 0; i < 3; ++i) {
         // 起点: world_pos
         cv::Point2f img_start = worldToImage(world_pos);
@@ -147,23 +149,9 @@ static void drawPoseAxes(
     }
 }
 
-// 处理检测结果
-static void process(Mat& image, const vector<PoseDetection>& detections, float conf_threshold, const chrono::steady_clock::time_point time) {
-    
-    static const DistortionCoefficients distortion{0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
-    static const PowerRunePoseSolver pose_solver(intrinsics, distortion);
-    static CoordinateTransform coordinate_transform;
-    static YAxisFilter y_axis_filter;
-    static bool y_axis_filter_inited = false;
-    static std::chrono::steady_clock::time_point y_axis_filter_last_time;
-
-    // 动态设置参数（占位符）
-    coordinate_transform.updateCamOrientation(0.0f, 0.0f, 0.0f);
-    coordinate_transform.updateCamPosition(0.0f, 0.0f, 0.0f);
-    
+void draw_detections(Mat& image, const vector<PoseDetection>& detections) {
     int obj_index = 0;
     for (const auto& det : detections) {
-        if (det.confidence < conf_threshold) continue;
         Scalar obj_color = OBJECT_PALETTE[obj_index % OBJECT_PALETTE_SIZE];
         ++obj_index;
         const char* class_name = (det.class_id >= 0 && det.class_id <= 7)
@@ -189,6 +177,23 @@ static void process(Mat& image, const vector<PoseDetection>& detections, float c
             circle(image, Point2f(kpt.x, kpt.y), 2, COLOR_BLACK, 1);
         }
     }
+}
+
+// 处理检测结果
+static void process(Mat& image, const vector<PoseDetection>& detections, const chrono::steady_clock::time_point time) {
+    
+    static const DistortionCoefficients distortion{0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+    static const PowerRunePoseSolver pose_solver(intrinsics, distortion);
+    static CoordinateTransform coordinate_transform;
+    static YAxisFilter y_axis_filter;
+    static bool y_axis_filter_inited = false;
+    static std::chrono::steady_clock::time_point y_axis_filter_last_time;
+
+    // 动态设置参数（占位符）
+    coordinate_transform.updateCamOrientation(0.0f, 0.0f, 0.0f);
+    coordinate_transform.updateCamPosition(0.0f, 0.0f, 0.0f);
+
+    // draw_detections(image, detections);
 
     try {
         CombinedPoseResult combined_pose = pose_solver.estimateCombinedPose(detections);
@@ -255,24 +260,24 @@ static void process(Mat& image, const vector<PoseDetection>& detections, float c
 
             drawPoseAxes(
                 image, filtered_pos, predicted_R,
-                COLOR_WHITE, 2,                             // 白色五边形, 线宽2
+                COLOR_WHITE, 0,                             // 白色五边形, 线宽0
                 {cv::Scalar(0, 255, 255),
                  cv::Scalar(255, 0, 255),
                  cv::Scalar(255, 255, 0)}, 2,                // CMY 三轴, 线宽2
-                COLOR_WHITE, 5,                               // 白色中心点, 半径5
+                COLOR_WHITE, 0,                               // 白色中心点, 半径0
                 coordinate_transform, pose_solver
             );
 
-            // ====== 后绘制滤波前的位姿（在上层）：灰色五边形 + RGB 三轴(细线) ======
-            drawPoseAxes(
-                image, pr_world_posi, pr_world_rot_mat,
-                COLOR_GRAY, 2,                               // 灰色五边形, 线宽2
-                {cv::Scalar(255, 0, 0),
-                 cv::Scalar(0, 255, 0),
-                 cv::Scalar(0, 0, 255)}, 2,                  // RGB 三轴, 线宽2
-                COLOR_GRAY, 5,                                // 灰色中心点, 半径5
-                coordinate_transform, pose_solver
-            );
+            // // ====== 后绘制滤波前的位姿（在上层）：灰色五边形 + RGB 三轴(细线) ======
+            // drawPoseAxes(
+            //     image, pr_world_posi, pr_world_rot_mat,
+            //     COLOR_GRAY, 2,                               // 灰色五边形, 线宽2
+            //     {cv::Scalar(255, 0, 0),
+            //      cv::Scalar(0, 255, 0),
+            //      cv::Scalar(0, 0, 255)}, 2,                  // RGB 三轴, 线宽2
+            //     COLOR_GRAY, 5,                                // 灰色中心点, 半径5
+            //     coordinate_transform, pose_solver
+            // );
 
         } else {
             cout << "Combined pose failed, error_code: " << combined_pose.error_code << endl;
@@ -349,7 +354,7 @@ int main(int argc, char** argv) {
         double infer_ms = chrono::duration<double, milli>(infer_end - infer_start).count();
 
         Mat display = frame.clone();
-        process(display, detections, conf_threshold, time);
+        process(display, detections, time);
 
         double total_ms = chrono::duration<double, milli>(time - last_time).count();
         last_time = time;
