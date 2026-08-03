@@ -59,6 +59,7 @@ CoordinateTransform coordinate_transform;
 
 YAxisFilter y_axis_filter;
 bool y_axis_filter_inited = false;
+std::chrono::steady_clock::time_point y_axis_filter_last_time;
 
 // ==================== 五边形生成 ====================
 static std::vector<cv::Point3f> generatePentagonPoints() {
@@ -207,16 +208,26 @@ static void drawResults(Mat& image, const vector<PoseDetection>& detections, flo
             cv::Mat pr_world_rot_mat = coordinate_transform.eulerToRotationMatrix(pr_world_euler);
 
             // 更新滤波器
+            auto now = std::chrono::steady_clock::now();
             if (!y_axis_filter_inited) {
                 y_axis_filter.initialize(pr_world_posi, pr_world_rot_mat);
                 y_axis_filter_inited = true;
+                y_axis_filter_last_time = now;
             } else {
-                y_axis_filter.update(pr_world_posi, pr_world_rot_mat);
+                float dt = std::chrono::duration<float>(now - y_axis_filter_last_time).count();
+                y_axis_filter_last_time = now;
+                y_axis_filter.update(pr_world_posi, pr_world_rot_mat, dt);
             }
 
             // ====== 先绘制滤波后的位姿（在下层）：白色五边形 + CMY 三轴(粗线) ======
             cv::Vec3f filtered_pos = y_axis_filter.getPosition();
             cv::Mat filtered_R = y_axis_filter.getRotation();
+            cv::Mat predicted_R = y_axis_filter.predictRotation(0.3f);
+            float filtered_omega = y_axis_filter.getAngularVelocity();
+
+            label = format("%.3f", filtered_omega);
+            putText(image, label, Point(20, 160),
+                FONT_HERSHEY_SIMPLEX, 1, COLOR_WHITE, 2);
 
             drawPoseAxes(
                 image, filtered_pos, filtered_R,
@@ -225,6 +236,15 @@ static void drawResults(Mat& image, const vector<PoseDetection>& detections, flo
                  cv::Scalar(255, 0, 255),
                  cv::Scalar(255, 255, 0)}, 5,                // CMY 三轴, 线宽5
                 COLOR_WHITE, 7                               // 白色中心点, 半径7
+            );
+
+            drawPoseAxes(
+                image, filtered_pos, predicted_R,
+                COLOR_WHITE, 2,                             // 白色五边形, 线宽2
+                {cv::Scalar(0, 255, 255),
+                 cv::Scalar(255, 0, 255),
+                 cv::Scalar(255, 255, 0)}, 2,                // CMY 三轴, 线宽2
+                COLOR_WHITE, 5                               // 白色中心点, 半径5
             );
 
             // ====== 后绘制滤波前的位姿（在上层）：灰色五边形 + RGB 三轴(细线) ======
