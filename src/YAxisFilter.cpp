@@ -95,6 +95,24 @@ float YAxisFilter::minAngleDuringRotation(const Eigen::Matrix3f& R1,
     return std::acos(cos_alpha);
 }
 
+// 绕四元数自身局部 Y 轴旋转指定角度（弧度）
+Eigen::Quaternionf YAxisFilter::rotateAroundLocalY(const Eigen::Quaternionf& q, float angle)
+{
+    Eigen::Matrix3f R = q.toRotationMatrix();
+    Eigen::Vector3f y_axis = R.col(1);
+    Eigen::AngleAxisf aa(angle, y_axis);
+    Eigen::Quaternionf result = Eigen::Quaternionf(aa) * q;
+    result.normalize();
+    return result;
+}
+
+// 根据累计跳变 jump_a_ 绕自身局部 Y 轴施加反向修正旋转 -2π/5 * jump_a_
+Eigen::Quaternionf YAxisFilter::applyJumpCorrection(const Eigen::Quaternionf& q) const
+{
+    constexpr float TWO_PI_OVER_5 = 2.0f * static_cast<float>(M_PI) / 5.0f;
+    return rotateAroundLocalY(q, -static_cast<float>(jump_a_) * TWO_PI_OVER_5);
+}
+
 // 特殊预测
 std::pair<Eigen::Quaternionf, int> YAxisFilter::specialPrediction(
     const Eigen::Quaternionf& q_R1,
@@ -103,13 +121,11 @@ std::pair<Eigen::Quaternionf, int> YAxisFilter::specialPrediction(
 {
     constexpr float TWO_PI_OVER_5 = 2.0f * static_cast<float>(M_PI) / 5.0f;
 
-    Eigen::Matrix3f R1 = q_R1.toRotationMatrix();
     Eigen::Matrix3f R3 = q_R3.toRotationMatrix();
-    Eigen::Vector3f y_axis = R1.col(1);  // 物体 Y 轴在世界坐标系下的方向
 
     // R2 = 正常预测：绕 Y 轴旋转 omega * dt
-    Eigen::AngleAxisf aa_pred(omega * dt, y_axis);
-    Eigen::Matrix3f R2 = aa_pred.toRotationMatrix() * R1;
+    Eigen::Quaternionf q_R2 = rotateAroundLocalY(q_R1, omega * dt);
+    Eigen::Matrix3f R2 = q_R2.toRotationMatrix();
 
     int best_a = 0;
     float best_angle = std::numeric_limits<float>::max();
@@ -117,9 +133,8 @@ std::pair<Eigen::Quaternionf, int> YAxisFilter::specialPrediction(
 
     for (int a = -1; a <= 1; ++a) {
         // R2_a = R2 绕本体 Y 轴旋转 a * 2π/5
-        Eigen::AngleAxisf aa_offset(static_cast<float>(a) * TWO_PI_OVER_5,
-                                     Eigen::Vector3f::UnitY());
-        Eigen::Matrix3f R2_a = R2 * aa_offset.toRotationMatrix();
+        Eigen::Quaternionf q_R2_a = rotateAroundLocalY(q_R2, static_cast<float>(a) * TWO_PI_OVER_5);
+        Eigen::Matrix3f R2_a = q_R2_a.toRotationMatrix();
 
         // 计算 R2_a 与 R3 的夹角
         Eigen::Matrix3f dR = R2_a.transpose() * R3;
@@ -130,8 +145,7 @@ std::pair<Eigen::Quaternionf, int> YAxisFilter::specialPrediction(
         if (angle < best_angle) {
             best_angle = angle;
             best_a = a;
-            Eigen::Quaternionf q_temp(R2_a);
-            best_q = q_temp.normalized();
+            best_q = q_R2_a.normalized();
         }
     }
 
@@ -171,11 +185,7 @@ void YAxisFilter::update(const cv::Vec3f& obs_pos, const cv::Mat& obs_rot,
 
         // 正常预测 → R2
         {
-            Eigen::Matrix3f R_temp = q_temp.toRotationMatrix();
-            Eigen::Vector3f y_axis = R_temp.col(1);
-            Eigen::AngleAxisf aa(omega_temp * dt, y_axis);
-            q_temp = Eigen::Quaternionf(aa) * q_temp;
-            q_temp.normalize();
+            q_temp = rotateAroundLocalY(q_temp, omega_temp * dt);
         }
         Eigen::Quaternionf q_R2 = q_temp;
 
@@ -219,11 +229,7 @@ void YAxisFilter::update(const cv::Vec3f& obs_pos, const cv::Mat& obs_rot,
             jump_a_ += a;
         } else {
             // 正常预测
-            Eigen::Matrix3f R_est = q_est_.toRotationMatrix();
-            Eigen::Vector3f y_axis = R_est.col(1);
-            Eigen::AngleAxisf aa_pred(omega_est_ * dt, y_axis);
-            q_est_ = Eigen::Quaternionf(aa_pred) * q_est_;
-            q_est_.normalize();
+            q_est_ = rotateAroundLocalY(q_est_, omega_est_ * dt);
         }
     }
 
@@ -302,9 +308,12 @@ cv::Vec3f YAxisFilter::getPosition() const
 }
 
 // 获取滤波后的姿态矩阵
-cv::Mat YAxisFilter::getRotation() const
+cv::Mat YAxisFilter::getRotation(bool apply_jump_correction) const
 {
-    return quaternionToMat(q_est_);
+    if (!apply_jump_correction) {
+        return quaternionToMat(q_est_);
+    }
+    return quaternionToMat(applyJumpCorrection(q_est_));
 }
 
 // 获取当前估计的绕 Y 轴角速度
@@ -326,12 +335,14 @@ bool YAxisFilter::getFlip() const
 }
 
 // 前向预测：基于当前滤波姿态和角速度，预测 delta_t 秒后的旋转矩阵
-cv::Mat YAxisFilter::predictRotation(float delta_t) const
+cv::Mat YAxisFilter::predictRotation(float delta_t, bool apply_jump_correction) const
 {
-    Eigen::Matrix3f R_est = q_est_.toRotationMatrix();
-    Eigen::Vector3f y_axis = R_est.col(1);  // 物体 Y 轴
     // 绕 Y 轴旋转 omega_est * delta_t
-    Eigen::AngleAxisf aa_pred(omega_est_ * delta_t, y_axis);
-    Eigen::Quaternionf q_pred = Eigen::Quaternionf(aa_pred) * q_est_;
+    Eigen::Quaternionf q_pred = rotateAroundLocalY(q_est_, omega_est_ * delta_t);
+
+    if (apply_jump_correction) {
+        q_pred = applyJumpCorrection(q_pred);
+    }
+
     return quaternionToMat(q_pred);
 }

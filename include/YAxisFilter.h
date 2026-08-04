@@ -54,8 +54,9 @@ public:
 
     /**
      * @brief 获取当前滤波后的姿态旋转矩阵（3x3 float）
+     * @param apply_jump_correction 若为 true，则在返回值上额外绕物体Y轴旋转 2π/5 * jump_a_
      */
-    cv::Mat getRotation() const;
+    cv::Mat getRotation(bool apply_jump_correction = false) const;
 
     /**
      * @brief 获取当前估计的绕 Y 轴角速度（rad/s）
@@ -74,10 +75,11 @@ public:
 
     /**
      * @brief 利用当前滤波姿态矩阵和角速度进行前向预测
-     * @param delta_t  预测时间（秒），>0 表示向未来预测
+     * @param delta_t                预测时间（秒），>0 表示向未来预测
+     * @param apply_jump_correction  若为 true，则在返回值上额外绕物体Y轴旋转 2π/5 * jump_a_
      * @return 预测时间后的姿态旋转矩阵（3x3 float），仅绕 Y 轴旋转
      */
-    cv::Mat predictRotation(float delta_t) const;
+    cv::Mat predictRotation(float delta_t, bool apply_jump_correction = false) const;
 
     /**
      * @brief 重置滤波器，使其回到刚构造完、未调用 update 的初始状态。
@@ -113,6 +115,21 @@ private:
         const Eigen::Quaternionf& q_R1,
         const Eigen::Quaternionf& q_R3,
         float omega, float dt);
+
+    /**
+     * @brief 绕四元数自身局部 Y 轴旋转指定角度（弧度）
+     * @param q      原始四元数
+     * @param angle  绕局部 Y 轴旋转的角度（弧度）
+     * @return 旋转后的四元数
+     */
+    static Eigen::Quaternionf rotateAroundLocalY(const Eigen::Quaternionf& q, float angle);
+
+    /**
+     * @brief 根据累计跳变 jump_a_ 绕自身局部 Y 轴施加反向修正旋转 -2π/5 * jump_a_
+     * @param q 原始四元数
+     * @return 修正后的四元数
+     */
+    Eigen::Quaternionf applyJumpCorrection(const Eigen::Quaternionf& q) const;
 
     // 时间追踪（用于内部计算 dt）
     std::chrono::steady_clock::time_point last_timestamp_;
