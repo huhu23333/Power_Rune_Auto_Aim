@@ -37,12 +37,8 @@ struct VisualizationData {
         bool  flip            = false;
         cv::Vec3f filtered_pos;
         cv::Mat   filtered_R;
-    } filtered_pose;
-
-    // ---- 预测数据(来自YAxisFilter::predictRotation) ----
-    struct PredictedPoseData {
         cv::Mat predicted_R;
-    } predicted_pose;
+    } filtered_pose;
 };
 
 /**

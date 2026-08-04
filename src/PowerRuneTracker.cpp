@@ -66,7 +66,7 @@ PowerRuneTracker::process(const cv::Mat& frame,
         vis_data.filtered_pose.flip           = y_axis_filter_.getFlip();
         vis_data.filtered_pose.filtered_pos   = y_axis_filter_.getPosition();
         vis_data.filtered_pose.filtered_R     = y_axis_filter_.getRotation(true);
-        vis_data.predicted_pose.predicted_R   = y_axis_filter_.predictRotation(0.3f, true);
+        vis_data.filtered_pose.predicted_R   = y_axis_filter_.predictRotation(0.3f, true);
     } else {
         if (std::chrono::duration<float>(frame_timestamp - last_valid_timestamp_).count() > 3.0f) {
             y_axis_filter_.reset();

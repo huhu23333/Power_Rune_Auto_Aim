@@ -88,9 +88,9 @@ void PowerRuneVisualizer::render(Mat& image,
     }
 
     // 5. 绘制预测位姿：白色五边形(不绘制) + CMY 三轴(细线)
-    if (!data.predicted_pose.predicted_R.empty()) {
+    if (!data.filtered_pose.predicted_R.empty()) {
         drawPoseAxes(
-            image, data.filtered_pose.filtered_pos, data.predicted_pose.predicted_R,
+            image, data.filtered_pose.filtered_pos, data.filtered_pose.predicted_R,
             COLOR_WHITE, 0,                             // 白色五边形, 线宽0(不绘制)
             {Scalar(0, 255, 255),
              Scalar(255, 0, 255),
