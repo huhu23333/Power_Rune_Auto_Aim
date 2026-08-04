@@ -27,7 +27,7 @@ PowerRuneTracker::process(const cv::Mat& frame,
     first_frame_ = false;
 
     // 动态设置相机位姿（占位符）
-    coordinate_transform_.updateCamOrientation(0.0f, 0.25f, 0.0f);
+    coordinate_transform_.updateCamOrientation(0.0f, 0.0f, 0.0f);
     coordinate_transform_.updateCamPosition(0.0f, 0.0f, 0.0f);
 
     // 推理
