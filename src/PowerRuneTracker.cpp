@@ -98,6 +98,13 @@ PowerRuneTracker::process(const cv::Mat& frame,
     vis_data.roll_predictor.o_t_fitted   = roll_predictor_.getO_t();
     vis_data.roll_predictor.direction    = roll_predictor_.getDirection();
 
+    // 填充 Roll 预测器可视化曲线数据
+    if (roll_predictor_.isValid()) {
+        roll_predictor_.getVisualizationPoints(
+            vis_data.roll_predictor.fitted_curve,
+            vis_data.roll_predictor.raw_points);
+    }
+
 
     // 可视化绘制
     cv::Mat display = frame.clone();

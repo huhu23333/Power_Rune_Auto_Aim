@@ -9,6 +9,7 @@
 #include <array>
 #include <vector>
 #include <string>
+#include <utility>
 
 /**
  * @brief 可视化所需的数据打包结构体
@@ -47,6 +48,10 @@ struct VisualizationData {
         float omega_fitted = 0.0f;
         float o_t_fitted   = 0.0f;
         int   direction    = 1;
+
+        // 可视化曲线数据
+        std::vector<std::pair<float, float>> fitted_curve;
+        std::vector<std::pair<float, float>> raw_points;
     } roll_predictor;
 };
 

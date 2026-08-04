@@ -1,5 +1,6 @@
 #include "PowerRuneVisualizer.h"
 #include <iostream>
+#include <limits>
 
 using namespace cv;
 using namespace std;
@@ -83,6 +84,73 @@ void PowerRuneVisualizer::render(Mat& image,
                        data.roll_predictor.direction);
         putText(image, label, Point(20, 280),
             FONT_HERSHEY_SIMPLEX, 1, Scalar(0, 255, 0), 2);
+    }
+
+    // 3.7. 绘制 Roll 预测器拟合曲线图（仅在拟合有效时绘制）
+    if (data.roll_predictor.fit_valid &&
+        !data.roll_predictor.fitted_curve.empty() &&
+        !data.roll_predictor.raw_points.empty()) {
+
+        // 绘图区域边界
+        constexpr int PLOT_X1 = 20, PLOT_Y1 = 320;
+        constexpr int PLOT_X2 = 320, PLOT_Y2 = 620;
+        const cv::Point plot_tl(PLOT_X1, PLOT_Y1);
+        const cv::Point plot_br(PLOT_X2, PLOT_Y2);
+
+        // 绘制边框
+        rectangle(image, plot_tl, plot_br, Scalar(255, 255, 255), 1);
+
+        // 计算两组数据合并后的最值
+        float t_min = std::numeric_limits<float>::max();
+        float t_max = std::numeric_limits<float>::lowest();
+        float r_min = std::numeric_limits<float>::max();
+        float r_max = std::numeric_limits<float>::lowest();
+
+        auto updateBounds = [&](const std::vector<std::pair<float, float>>& pts) {
+            for (const auto& p : pts) {
+                if (p.first  < t_min) t_min = p.first;
+                if (p.first  > t_max) t_max = p.first;
+                if (p.second < r_min) r_min = p.second;
+                if (p.second > r_max) r_max = p.second;
+            }
+        };
+
+        updateBounds(data.roll_predictor.fitted_curve);
+        updateBounds(data.roll_predictor.raw_points);
+
+        // 防止除零（数据为常量时扩展一定范围）
+        constexpr float EPS = 1e-5f;
+        if (t_max - t_min < EPS) { t_max += 0.5f; t_min -= 0.5f; }
+        if (r_max - r_min < EPS) { r_max += 0.5f; r_min -= 0.5f; }
+
+        // 数据坐标到像素坐标的线性映射
+        // t: [t_min, t_max] → 像素 x [plot_tl.x, plot_br.x]
+        // r: [r_min, r_max] → 像素 y [plot_br.y, plot_tl.y]（r 越大越靠上）
+        float scale_t = static_cast<float>(PLOT_X2 - PLOT_X1) / (t_max - t_min);
+        float scale_r = static_cast<float>(PLOT_Y2 - PLOT_Y1) / (r_max - r_min);
+
+        auto dataToPixel = [&](float t, float r) -> cv::Point {
+            int px = static_cast<int>(PLOT_X1 + (t - t_min) * scale_t + 0.5f);
+            int py = static_cast<int>(PLOT_Y2 - (r - r_min) * scale_r + 0.5f);
+            return cv::Point(px, py);
+        };
+
+        // 绘制原始观测点（青色小点）
+        for (const auto& p : data.roll_predictor.raw_points) {
+            cv::Point pt = dataToPixel(p.first, p.second);
+            circle(image, pt, 2, Scalar(255, 255, 0), -1);
+        }
+
+        // 绘制拟合曲线（绿色折线段）
+        for (size_t i = 1; i < data.roll_predictor.fitted_curve.size(); ++i) {
+            cv::Point pt1 = dataToPixel(
+                data.roll_predictor.fitted_curve[i - 1].first,
+                data.roll_predictor.fitted_curve[i - 1].second);
+            cv::Point pt2 = dataToPixel(
+                data.roll_predictor.fitted_curve[i].first,
+                data.roll_predictor.fitted_curve[i].second);
+            line(image, pt1, pt2, Scalar(0, 255, 0), 2);
+        }
     }
 
     // 4. 绘制滤波后的位姿：白色五边形 + CMY 三轴(粗线)

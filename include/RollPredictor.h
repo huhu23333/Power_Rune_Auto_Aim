@@ -3,6 +3,8 @@
 
 #include <deque>
 #include <chrono>
+#include <vector>
+#include <utility>
 
 /**
  * @brief 基于历史 roll 角数据的预测器，用于预测未来绕物体 Y 轴的旋转角度。
@@ -89,6 +91,26 @@ public:
      */
     float getCurrentRoll() const { return continuous_roll_; }
 
+    /**
+     * @brief 生成用于可视化拟合效果的曲线点列
+     *
+     * 返回两列点：
+     * - fitted_curve: 从 t_min (queue_中最旧数据的时间差，负数) 到 t=0 的拟合曲线，
+     *                 通过 predict() 生成 (t, r(t))
+     * - raw_points:   queue_中的观测数据，t 记为该点到最新数据的时间差（负值），
+     *                 格式为 (t, continuous_roll)
+     *
+     * 调用方需先将此数据转换为合适的像素坐标后绘制。
+     *
+     * @param fitted_curve  输出：拟合曲线点列
+     * @param raw_points    输出：原始观测点列
+     * @param num_samples   拟合曲线的采样点数
+     */
+    void getVisualizationPoints(
+        std::vector<std::pair<float, float>>& fitted_curve,
+        std::vector<std::pair<float, float>>& raw_points,
+        int num_samples = 200) const;
+
 private:
     struct DataPoint
     {
@@ -117,6 +139,9 @@ private:
 
     // 上次更新时间戳（用于 updateWithoutData 计算时间差）
     std::chrono::steady_clock::time_point last_update_timestamp_;
+
+    // 最新时间戳（两种 update 均更新，用于可视化计算 t=0 参考点）
+    std::chrono::steady_clock::time_point latest_timestamp_;
 
     /**
      * @brief 将内部状态重置为初始值（由构造函数和 reset() 共用）

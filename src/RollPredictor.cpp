@@ -23,6 +23,7 @@ void RollPredictor::resetState()
     last_raw_roll_   = 0.0f;
     jump_count_          = 0;
     last_update_timestamp_ = std::chrono::steady_clock::time_point();
+    latest_timestamp_     = std::chrono::steady_clock::time_point();
 }
 
 void RollPredictor::reset()
@@ -74,6 +75,7 @@ void RollPredictor::update(float roll_raw,
 
     // 记录更新时间戳
     last_update_timestamp_ = timestamp;
+    latest_timestamp_      = timestamp;
 
     // ---- 执行拟合 ----
     if (static_cast<int>(queue_.size()) >= min_data_points_) {
@@ -110,20 +112,56 @@ void RollPredictor::updateWithoutData(
     }
 
     last_update_timestamp_ = timestamp;
+    latest_timestamp_      = timestamp;
 }
 
 float RollPredictor::predict(float delta_t) const
 {
-    if (!fit_valid_ || delta_t < 0.0f) {
+    if (!fit_valid_) {
         return 0.0f;
     }
 
     // 标准模型: r_signed = -a/ω * cos(ω*(t+o_t)) + (2.090 - a)*(t+o_t)
     // 实际输出乘以 direction_ 恢复符号
+    // delta_t 可为任意实数值（正值=未来，负值=过去）
     float tau = delta_t + o_t_fitted_;
     float cos_term = -a_fitted_ / omega_fitted_ * std::cos(omega_fitted_ * tau);
     float linear_term = (2.090f - a_fitted_) * tau;
     return (cos_term + linear_term) * static_cast<float>(direction_);
+}
+
+void RollPredictor::getVisualizationPoints(
+    std::vector<std::pair<float, float>>& fitted_curve,
+    std::vector<std::pair<float, float>>& raw_points,
+    int num_samples) const
+{
+    fitted_curve.clear();
+    raw_points.clear();
+
+    if (!fit_valid_ || queue_.empty()) {
+        return;
+    }
+
+    // 最新更新时间戳作为 t=0（由 latest_timestamp_ 维护）
+    const auto now = latest_timestamp_;
+
+    // ---- 处理原始观测点：t = 该点到最新数据的时间差（负数） ----
+    for (const auto& dp : queue_) {
+        float t = -std::chrono::duration<float>(now - dp.timestamp).count();
+        raw_points.emplace_back(t, dp.continuous_roll);
+    }
+
+    // ---- 生成拟合曲线：从 t_min（最旧的 t）到 t=0 ----
+    float t_min = raw_points.front().first;  // 最负的值
+
+    if (num_samples < 2) num_samples = 2;
+    float step = -t_min / static_cast<float>(num_samples - 1);
+
+    for (int i = 0; i < num_samples; ++i) {
+        float t = t_min + step * static_cast<float>(i);
+        float r = predict(t);
+        fitted_curve.emplace_back(t, r);
+    }
 }
 
 // Ceres 残差计算仿函数（AutoDiff 自动求导）
