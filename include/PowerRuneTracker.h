@@ -5,6 +5,7 @@
 #include "PowerRunePoseSolver.h"
 #include "CoordinateTransform.h"
 #include "YAxisFilter.h"
+#include "RollPredictor.h"
 #include "PowerRuneVisualizer.h"
 
 #include <opencv2/opencv.hpp>
@@ -57,6 +58,7 @@ private:
     PowerRunePoseSolver pose_solver_;
     CoordinateTransform coordinate_transform_;
     YAxisFilter y_axis_filter_;
+    RollPredictor roll_predictor_;
     PowerRuneVisualizer visualizer_;
 
     std::chrono::steady_clock::time_point last_frame_timestamp_;

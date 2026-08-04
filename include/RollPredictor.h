@@ -8,8 +8,8 @@
  * @brief 基于历史 roll 角数据的预测器，用于预测未来绕物体 Y 轴的旋转角度。
  *
  * 输入：欧拉角中的 roll 分量（范围 [-π, π]），内部自动做相位连续化 (unwrap)。
- * 模型：r(t) = -a/omega * cos(omega*t) + (2.090 - a) * t
- * 其中 t=0 对应当前时刻，a 和 omega 为拟合参数。
+ * 模型：r(t) = sign * (-a/omega * cos(omega*(t+o_t)) + (2.090 - a)*(t+o_t))
+ * 其中 t=0 对应当前时刻，a、omega、o_t 为拟合参数，sign = ±1 由角速度方向决定。
  *
  * 使用方式：
  *   1. 每帧调用 update(roll_raw, timestamp) 输入观测 roll 和时间戳
@@ -24,7 +24,7 @@ public:
      * @param max_time_window  队列中数据的最长保留时间（秒）
      * @param min_data_points  进行拟合所需的最小数据点数
      */
-    RollPredictor(float max_time_window = 2.0f, int min_data_points = 10);
+    RollPredictor(float max_time_window = 5.0f, int min_data_points = 20);
 
     /**
      * @brief 输入观测 roll 值和时间戳，内部做 unwrap 连续化、维护队列、执行拟合。
@@ -33,6 +33,13 @@ public:
      */
     void update(float roll_raw,
                 const std::chrono::steady_clock::time_point& timestamp);
+
+    /**
+     * @brief 无观测数据时的特殊更新：仅根据时间推移移动 o_t，不重新拟合。
+     *        用于没有 filtered_euler 的帧，保持 t=0 始终对应当前时刻。
+     * @param timestamp  当前帧的时间戳
+     */
+    void updateWithoutData(const std::chrono::steady_clock::time_point& timestamp);
 
     /**
      * @brief 基于拟合模型，预测未来 delta_t 秒处的 roll 值。
@@ -63,6 +70,21 @@ public:
     float getOmega() const { return omega_fitted_; }
 
     /**
+     * @brief 获取拟合参数 o_t (时间偏移)
+     */
+    float getO_t() const { return o_t_fitted_; }
+
+    /**
+     * @brief 设置旋转方向（正转 +1，反转 -1）
+     */
+    void setDirection(int direction) { direction_ = direction > 0 ? 1 : -1; }
+
+    /**
+     * @brief 获取当前旋转方向
+     */
+    int getDirection() const { return direction_; }
+
+    /**
      * @brief 获取当前连续化的 roll 值 r(0)
      */
     float getCurrentRoll() const { return continuous_roll_; }
@@ -81,6 +103,7 @@ private:
     // 拟合参数
     float a_fitted_     = 0.0f;
     float omega_fitted_ = 0.0f;
+    float o_t_fitted_   = 0.0f;
     bool  fit_valid_    = false;
 
     // 相位连续化 (unwrap) 状态（仿照 YAxisFilter 的 jump_a_ 机制）
@@ -88,6 +111,12 @@ private:
     float continuous_roll_  = 0.0f;
     int   jump_count_       = 0;
     bool  first_update_     = true;
+
+    // 旋转方向: +1 正转, -1 反转
+    int direction_ = 1;
+
+    // 上次更新时间戳（用于 updateWithoutData 计算时间差）
+    std::chrono::steady_clock::time_point last_update_timestamp_;
 
     /**
      * @brief 将内部状态重置为初始值（由构造函数和 reset() 共用）

@@ -39,6 +39,15 @@ struct VisualizationData {
         cv::Mat   filtered_R;
         cv::Mat predicted_R;
     } filtered_pose;
+
+    // ---- Roll 预测器数据(来自RollPredictor) ----
+    struct RollPredictorData {
+        bool  fit_valid    = false;
+        float a_fitted     = 0.0f;
+        float omega_fitted = 0.0f;
+        float o_t_fitted   = 0.0f;
+        int   direction    = 1;
+    } roll_predictor;
 };
 
 /**

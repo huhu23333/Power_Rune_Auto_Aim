@@ -66,12 +66,37 @@ PowerRuneTracker::process(const cv::Mat& frame,
         vis_data.filtered_pose.flip           = y_axis_filter_.getFlip();
         vis_data.filtered_pose.filtered_pos   = y_axis_filter_.getPosition();
         vis_data.filtered_pose.filtered_R     = y_axis_filter_.getRotation(true);
-        vis_data.filtered_pose.predicted_R   = y_axis_filter_.predictRotation(0.3f, true);
+        vis_data.filtered_pose.predicted_R    = y_axis_filter_.predictRotation(0.3f, true);
+
+        // Roll 预测器: 输入 = rotationMatrixToEuler(filtered_R) 的 roll 分量(第三分量)
+        // 根据角速度设置预测器方向
+        float angular_velocity = y_axis_filter_.getAngularVelocity();
+        if (angular_velocity > 0.0f) {
+            roll_predictor_.setDirection(1);
+        } else if (angular_velocity < 0.0f) {
+            roll_predictor_.setDirection(-1);
+        }
+
+        cv::Vec3f filtered_euler = CoordinateTransform::rotationMatrixToEuler(
+            y_axis_filter_.getRotation(true));
+        roll_predictor_.update(filtered_euler[2], frame_timestamp);
     } else {
+        // 无有效位姿时的处理
         if (std::chrono::duration<float>(frame_timestamp - last_valid_timestamp_).count() > 3.0f) {
             y_axis_filter_.reset();
+            roll_predictor_.reset();
+        } else {
+            // 未超时：Roll 预测器仅做 o_t 时间推移，不重新拟合
+            roll_predictor_.updateWithoutData(frame_timestamp);
         }
     }
+
+    // 无论位姿是否有效，均填充 Roll 预测器可视化数据
+    vis_data.roll_predictor.fit_valid    = roll_predictor_.isValid();
+    vis_data.roll_predictor.a_fitted     = roll_predictor_.getA();
+    vis_data.roll_predictor.omega_fitted = roll_predictor_.getOmega();
+    vis_data.roll_predictor.o_t_fitted   = roll_predictor_.getO_t();
+    vis_data.roll_predictor.direction    = roll_predictor_.getDirection();
 
 
     // 可视化绘制

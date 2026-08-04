@@ -74,6 +74,17 @@ void PowerRuneVisualizer::render(Mat& image,
             FONT_HERSHEY_SIMPLEX, 1, COLOR_WHITE, 2);
     }
 
+    // 3.6. 绘制 Roll 预测器拟合参数和方向（在 filtered_euler 下方，绿色，拟合无效时不显示）
+    if (data.roll_predictor.fit_valid) {
+        label = format("%.3f  %.3f  %.3f  dir:%+d",
+                       data.roll_predictor.a_fitted,
+                       data.roll_predictor.omega_fitted,
+                       data.roll_predictor.o_t_fitted,
+                       data.roll_predictor.direction);
+        putText(image, label, Point(20, 280),
+            FONT_HERSHEY_SIMPLEX, 1, Scalar(0, 255, 0), 2);
+    }
+
     // 4. 绘制滤波后的位姿：白色五边形 + CMY 三轴(粗线)
     if (!data.filtered_pose.filtered_R.empty()) {
         drawPoseAxes(

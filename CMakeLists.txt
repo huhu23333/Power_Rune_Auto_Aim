@@ -12,6 +12,7 @@ find_package(OpenVINO REQUIRED)
 find_package(OpenCV REQUIRED)
 
 find_package(Eigen3 REQUIRED)
+find_package(Ceres REQUIRED)
 
 include_directories(
     ${PROJECT_SOURCE_DIR}/generated_code
@@ -38,4 +39,5 @@ add_executable(power_rune_tracker_demo ${SOURCES})
 target_link_libraries(power_rune_tracker_demo
     ${OpenCV_LIBS}
     openvino::runtime
+    Ceres::ceres
 )

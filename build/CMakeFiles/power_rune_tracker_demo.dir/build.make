@@ -272,6 +272,7 @@ power_rune_tracker_demo: /usr/lib/x86_64-linux-gnu/libopencv_wechat_qrcode.so.4.
 power_rune_tracker_demo: /usr/lib/x86_64-linux-gnu/libopencv_xobjdetect.so.4.5.4d
 power_rune_tracker_demo: /usr/lib/x86_64-linux-gnu/libopencv_xphoto.so.4.5.4d
 power_rune_tracker_demo: /usr/lib/libopenvino.so.2024.0.0
+power_rune_tracker_demo: /usr/lib/libceres.so.2.0.0
 power_rune_tracker_demo: /usr/lib/x86_64-linux-gnu/libopencv_highgui.so.4.5.4d
 power_rune_tracker_demo: /usr/lib/x86_64-linux-gnu/libopencv_datasets.so.4.5.4d
 power_rune_tracker_demo: /usr/lib/x86_64-linux-gnu/libopencv_plot.so.4.5.4d
@@ -291,6 +292,9 @@ power_rune_tracker_demo: /usr/lib/x86_64-linux-gnu/libopencv_flann.so.4.5.4d
 power_rune_tracker_demo: /usr/lib/x86_64-linux-gnu/libopencv_photo.so.4.5.4d
 power_rune_tracker_demo: /usr/lib/x86_64-linux-gnu/libopencv_imgproc.so.4.5.4d
 power_rune_tracker_demo: /usr/lib/x86_64-linux-gnu/libopencv_core.so.4.5.4d
+power_rune_tracker_demo: /usr/lib/x86_64-linux-gnu/libglog.so.0.4.0
+power_rune_tracker_demo: /usr/lib/x86_64-linux-gnu/libunwind.so
+power_rune_tracker_demo: /usr/lib/x86_64-linux-gnu/libgflags.so.2.2.2
 power_rune_tracker_demo: CMakeFiles/power_rune_tracker_demo.dir/link.txt
 	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --bold --progress-dir=/home/huhu233/rm2027/Power_Rune_Auto_Aim/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_11) "Linking CXX executable power_rune_tracker_demo"
 	$(CMAKE_COMMAND) -E cmake_link_script CMakeFiles/power_rune_tracker_demo.dir/link.txt --verbose=$(VERBOSE)
