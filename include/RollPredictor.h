@@ -129,7 +129,7 @@ private:
     bool  fit_valid_    = false;
 
     // 相位连续化 (unwrap) 状态（仿照 YAxisFilter 的 jump_a_ 机制）
-    float last_raw_roll_    = 0.0f;
+    float last_signed_roll_    = 0.0f;
     float continuous_roll_  = 0.0f;
     int   jump_count_       = 0;
     bool  first_update_     = true;

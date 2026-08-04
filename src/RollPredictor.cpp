@@ -20,7 +20,7 @@ void RollPredictor::resetState()
     fit_valid_    = false;
     first_update_ = true;
     continuous_roll_ = 0.0f;
-    last_raw_roll_   = 0.0f;
+    last_signed_roll_   = 0.0f;
     jump_count_          = 0;
     last_update_timestamp_ = std::chrono::steady_clock::time_point();
     latest_timestamp_     = std::chrono::steady_clock::time_point();
@@ -44,17 +44,17 @@ void RollPredictor::update(float roll_raw,
     if (!first_update_) {
         // 检测跨 ±π 边界跳变：roll 从负半周期跳到正半周期 → 逆跳
         //                       roll 从正半周期跳到负半周期 → 正跳
-        if (last_raw_roll_ < -static_cast<float>(M_PI) / 2.0f &&
+        if (last_signed_roll_ < -static_cast<float>(M_PI) / 2.0f &&
             signed_roll > static_cast<float>(M_PI) / 2.0f) {
             jump_count_ -= 1;
-        } else if (last_raw_roll_ > static_cast<float>(M_PI) / 2.0f &&
+        } else if (last_signed_roll_ > static_cast<float>(M_PI) / 2.0f &&
                    signed_roll < -static_cast<float>(M_PI) / 2.0f) {
             jump_count_ += 1;
         }
     } else {
         first_update_ = false;
     }
-    last_raw_roll_ = signed_roll;
+    last_signed_roll_ = signed_roll;
 
     // 连续化值 = 带方向符号的原始值 + 累计整圈偏移
     constexpr float TWO_PI = 2.0f * static_cast<float>(M_PI);
@@ -148,7 +148,7 @@ void RollPredictor::getVisualizationPoints(
     // ---- 处理原始观测点：t = 该点到最新数据的时间差（负数） ----
     for (const auto& dp : queue_) {
         float t = -std::chrono::duration<float>(now - dp.timestamp).count();
-        raw_points.emplace_back(t, dp.continuous_roll);
+        raw_points.emplace_back(t, dp.continuous_roll * static_cast<float>(direction_));
     }
 
     // ---- 生成拟合曲线：从 t_min（最旧的 t）到 t=0 ----
