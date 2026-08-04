@@ -139,10 +139,24 @@ CMakeFiles/power_rune_tracker_demo.dir/src/PowerRuneTracker.cpp.s: cmake_force
 	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green "Compiling CXX source to assembly CMakeFiles/power_rune_tracker_demo.dir/src/PowerRuneTracker.cpp.s"
 	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /home/huhu233/rm2027/Power_Rune_Auto_Aim/src/PowerRuneTracker.cpp -o CMakeFiles/power_rune_tracker_demo.dir/src/PowerRuneTracker.cpp.s
 
+CMakeFiles/power_rune_tracker_demo.dir/src/RollPredictor.cpp.o: CMakeFiles/power_rune_tracker_demo.dir/flags.make
+CMakeFiles/power_rune_tracker_demo.dir/src/RollPredictor.cpp.o: ../src/RollPredictor.cpp
+CMakeFiles/power_rune_tracker_demo.dir/src/RollPredictor.cpp.o: CMakeFiles/power_rune_tracker_demo.dir/compiler_depend.ts
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/huhu233/rm2027/Power_Rune_Auto_Aim/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_6) "Building CXX object CMakeFiles/power_rune_tracker_demo.dir/src/RollPredictor.cpp.o"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/power_rune_tracker_demo.dir/src/RollPredictor.cpp.o -MF CMakeFiles/power_rune_tracker_demo.dir/src/RollPredictor.cpp.o.d -o CMakeFiles/power_rune_tracker_demo.dir/src/RollPredictor.cpp.o -c /home/huhu233/rm2027/Power_Rune_Auto_Aim/src/RollPredictor.cpp
+
+CMakeFiles/power_rune_tracker_demo.dir/src/RollPredictor.cpp.i: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green "Preprocessing CXX source to CMakeFiles/power_rune_tracker_demo.dir/src/RollPredictor.cpp.i"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /home/huhu233/rm2027/Power_Rune_Auto_Aim/src/RollPredictor.cpp > CMakeFiles/power_rune_tracker_demo.dir/src/RollPredictor.cpp.i
+
+CMakeFiles/power_rune_tracker_demo.dir/src/RollPredictor.cpp.s: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green "Compiling CXX source to assembly CMakeFiles/power_rune_tracker_demo.dir/src/RollPredictor.cpp.s"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /home/huhu233/rm2027/Power_Rune_Auto_Aim/src/RollPredictor.cpp -o CMakeFiles/power_rune_tracker_demo.dir/src/RollPredictor.cpp.s
+
 CMakeFiles/power_rune_tracker_demo.dir/src/InteractiveInputMode.cpp.o: CMakeFiles/power_rune_tracker_demo.dir/flags.make
 CMakeFiles/power_rune_tracker_demo.dir/src/InteractiveInputMode.cpp.o: ../src/InteractiveInputMode.cpp
 CMakeFiles/power_rune_tracker_demo.dir/src/InteractiveInputMode.cpp.o: CMakeFiles/power_rune_tracker_demo.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/huhu233/rm2027/Power_Rune_Auto_Aim/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_6) "Building CXX object CMakeFiles/power_rune_tracker_demo.dir/src/InteractiveInputMode.cpp.o"
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/huhu233/rm2027/Power_Rune_Auto_Aim/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_7) "Building CXX object CMakeFiles/power_rune_tracker_demo.dir/src/InteractiveInputMode.cpp.o"
 	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/power_rune_tracker_demo.dir/src/InteractiveInputMode.cpp.o -MF CMakeFiles/power_rune_tracker_demo.dir/src/InteractiveInputMode.cpp.o.d -o CMakeFiles/power_rune_tracker_demo.dir/src/InteractiveInputMode.cpp.o -c /home/huhu233/rm2027/Power_Rune_Auto_Aim/src/InteractiveInputMode.cpp
 
 CMakeFiles/power_rune_tracker_demo.dir/src/InteractiveInputMode.cpp.i: cmake_force
@@ -156,7 +170,7 @@ CMakeFiles/power_rune_tracker_demo.dir/src/InteractiveInputMode.cpp.s: cmake_for
 CMakeFiles/power_rune_tracker_demo.dir/src/VideoInputMode.cpp.o: CMakeFiles/power_rune_tracker_demo.dir/flags.make
 CMakeFiles/power_rune_tracker_demo.dir/src/VideoInputMode.cpp.o: ../src/VideoInputMode.cpp
 CMakeFiles/power_rune_tracker_demo.dir/src/VideoInputMode.cpp.o: CMakeFiles/power_rune_tracker_demo.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/huhu233/rm2027/Power_Rune_Auto_Aim/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_7) "Building CXX object CMakeFiles/power_rune_tracker_demo.dir/src/VideoInputMode.cpp.o"
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/huhu233/rm2027/Power_Rune_Auto_Aim/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_8) "Building CXX object CMakeFiles/power_rune_tracker_demo.dir/src/VideoInputMode.cpp.o"
 	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/power_rune_tracker_demo.dir/src/VideoInputMode.cpp.o -MF CMakeFiles/power_rune_tracker_demo.dir/src/VideoInputMode.cpp.o.d -o CMakeFiles/power_rune_tracker_demo.dir/src/VideoInputMode.cpp.o -c /home/huhu233/rm2027/Power_Rune_Auto_Aim/src/VideoInputMode.cpp
 
 CMakeFiles/power_rune_tracker_demo.dir/src/VideoInputMode.cpp.i: cmake_force
@@ -170,7 +184,7 @@ CMakeFiles/power_rune_tracker_demo.dir/src/VideoInputMode.cpp.s: cmake_force
 CMakeFiles/power_rune_tracker_demo.dir/src/CoordinateTransform.cpp.o: CMakeFiles/power_rune_tracker_demo.dir/flags.make
 CMakeFiles/power_rune_tracker_demo.dir/src/CoordinateTransform.cpp.o: ../src/CoordinateTransform.cpp
 CMakeFiles/power_rune_tracker_demo.dir/src/CoordinateTransform.cpp.o: CMakeFiles/power_rune_tracker_demo.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/huhu233/rm2027/Power_Rune_Auto_Aim/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_8) "Building CXX object CMakeFiles/power_rune_tracker_demo.dir/src/CoordinateTransform.cpp.o"
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/huhu233/rm2027/Power_Rune_Auto_Aim/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_9) "Building CXX object CMakeFiles/power_rune_tracker_demo.dir/src/CoordinateTransform.cpp.o"
 	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/power_rune_tracker_demo.dir/src/CoordinateTransform.cpp.o -MF CMakeFiles/power_rune_tracker_demo.dir/src/CoordinateTransform.cpp.o.d -o CMakeFiles/power_rune_tracker_demo.dir/src/CoordinateTransform.cpp.o -c /home/huhu233/rm2027/Power_Rune_Auto_Aim/src/CoordinateTransform.cpp
 
 CMakeFiles/power_rune_tracker_demo.dir/src/CoordinateTransform.cpp.i: cmake_force
@@ -184,7 +198,7 @@ CMakeFiles/power_rune_tracker_demo.dir/src/CoordinateTransform.cpp.s: cmake_forc
 CMakeFiles/power_rune_tracker_demo.dir/src/YAxisFilter.cpp.o: CMakeFiles/power_rune_tracker_demo.dir/flags.make
 CMakeFiles/power_rune_tracker_demo.dir/src/YAxisFilter.cpp.o: ../src/YAxisFilter.cpp
 CMakeFiles/power_rune_tracker_demo.dir/src/YAxisFilter.cpp.o: CMakeFiles/power_rune_tracker_demo.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/huhu233/rm2027/Power_Rune_Auto_Aim/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_9) "Building CXX object CMakeFiles/power_rune_tracker_demo.dir/src/YAxisFilter.cpp.o"
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/huhu233/rm2027/Power_Rune_Auto_Aim/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_10) "Building CXX object CMakeFiles/power_rune_tracker_demo.dir/src/YAxisFilter.cpp.o"
 	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/power_rune_tracker_demo.dir/src/YAxisFilter.cpp.o -MF CMakeFiles/power_rune_tracker_demo.dir/src/YAxisFilter.cpp.o.d -o CMakeFiles/power_rune_tracker_demo.dir/src/YAxisFilter.cpp.o -c /home/huhu233/rm2027/Power_Rune_Auto_Aim/src/YAxisFilter.cpp
 
 CMakeFiles/power_rune_tracker_demo.dir/src/YAxisFilter.cpp.i: cmake_force
@@ -202,6 +216,7 @@ power_rune_tracker_demo_OBJECTS = \
 "CMakeFiles/power_rune_tracker_demo.dir/src/PowerRunePoseSolver.cpp.o" \
 "CMakeFiles/power_rune_tracker_demo.dir/src/PowerRuneVisualizer.cpp.o" \
 "CMakeFiles/power_rune_tracker_demo.dir/src/PowerRuneTracker.cpp.o" \
+"CMakeFiles/power_rune_tracker_demo.dir/src/RollPredictor.cpp.o" \
 "CMakeFiles/power_rune_tracker_demo.dir/src/InteractiveInputMode.cpp.o" \
 "CMakeFiles/power_rune_tracker_demo.dir/src/VideoInputMode.cpp.o" \
 "CMakeFiles/power_rune_tracker_demo.dir/src/CoordinateTransform.cpp.o" \
@@ -215,6 +230,7 @@ power_rune_tracker_demo: CMakeFiles/power_rune_tracker_demo.dir/src/YoloPoseInfe
 power_rune_tracker_demo: CMakeFiles/power_rune_tracker_demo.dir/src/PowerRunePoseSolver.cpp.o
 power_rune_tracker_demo: CMakeFiles/power_rune_tracker_demo.dir/src/PowerRuneVisualizer.cpp.o
 power_rune_tracker_demo: CMakeFiles/power_rune_tracker_demo.dir/src/PowerRuneTracker.cpp.o
+power_rune_tracker_demo: CMakeFiles/power_rune_tracker_demo.dir/src/RollPredictor.cpp.o
 power_rune_tracker_demo: CMakeFiles/power_rune_tracker_demo.dir/src/InteractiveInputMode.cpp.o
 power_rune_tracker_demo: CMakeFiles/power_rune_tracker_demo.dir/src/VideoInputMode.cpp.o
 power_rune_tracker_demo: CMakeFiles/power_rune_tracker_demo.dir/src/CoordinateTransform.cpp.o
@@ -276,7 +292,7 @@ power_rune_tracker_demo: /usr/lib/x86_64-linux-gnu/libopencv_photo.so.4.5.4d
 power_rune_tracker_demo: /usr/lib/x86_64-linux-gnu/libopencv_imgproc.so.4.5.4d
 power_rune_tracker_demo: /usr/lib/x86_64-linux-gnu/libopencv_core.so.4.5.4d
 power_rune_tracker_demo: CMakeFiles/power_rune_tracker_demo.dir/link.txt
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --bold --progress-dir=/home/huhu233/rm2027/Power_Rune_Auto_Aim/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_10) "Linking CXX executable power_rune_tracker_demo"
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --bold --progress-dir=/home/huhu233/rm2027/Power_Rune_Auto_Aim/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_11) "Linking CXX executable power_rune_tracker_demo"
 	$(CMAKE_COMMAND) -E cmake_link_script CMakeFiles/power_rune_tracker_demo.dir/link.txt --verbose=$(VERBOSE)
 
 # Rule to build all files generated by this target.

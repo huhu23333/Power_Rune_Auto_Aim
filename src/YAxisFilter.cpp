@@ -106,11 +106,11 @@ Eigen::Quaternionf YAxisFilter::rotateAroundLocalY(const Eigen::Quaternionf& q, 
     return result;
 }
 
-// 根据累计跳变 jump_a_ 绕自身局部 Y 轴施加反向修正旋转 -2π/5 * jump_a_
+// 根据累计跳变 jump_count_ 绕自身局部 Y 轴施加反向修正旋转 -2π/5 * jump_count_
 Eigen::Quaternionf YAxisFilter::applyJumpCorrection(const Eigen::Quaternionf& q) const
 {
     constexpr float TWO_PI_OVER_5 = 2.0f * static_cast<float>(M_PI) / 5.0f;
-    return rotateAroundLocalY(q, -static_cast<float>(jump_a_) * TWO_PI_OVER_5);
+    return rotateAroundLocalY(q, -static_cast<float>(jump_count_) * TWO_PI_OVER_5);
 }
 
 // 特殊预测
@@ -226,7 +226,7 @@ void YAxisFilter::update(const cv::Vec3f& obs_pos, const cv::Mat& obs_rot,
             q_est_ = q_candidate;
             // 更新跳变累计信息
             flip_ = !flip_;
-            jump_a_ += a;
+            jump_count_ += a;
         } else {
             // 正常预测
             q_est_ = rotateAroundLocalY(q_est_, omega_est_ * dt);
@@ -299,7 +299,7 @@ void YAxisFilter::resetState()
     p_est_ = cv::Vec3f(0.0f, 0.0f, 0.0f);
     omega_est_ = 0.0f;
     flip_ = false;
-    jump_a_ = 0;
+    jump_count_ = 0;
     inited_ = false;
 }
 
@@ -337,7 +337,7 @@ float YAxisFilter::getAngularVelocity() const
 // 获取跳变累计计数 a
 int YAxisFilter::getJumpA() const
 {
-    return jump_a_;
+    return jump_count_;
 }
 
 // 获取当前 flip 状态

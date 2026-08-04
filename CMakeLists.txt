@@ -26,6 +26,7 @@ set(SOURCES
     src/PowerRunePoseSolver.cpp
     src/PowerRuneVisualizer.cpp
     src/PowerRuneTracker.cpp
+    src/RollPredictor.cpp
     src/InteractiveInputMode.cpp
     src/VideoInputMode.cpp
     src/CoordinateTransform.cpp

@@ -249,6 +249,30 @@ src/PowerRuneVisualizer.cpp.s:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/power_rune_tracker_demo.dir/build.make CMakeFiles/power_rune_tracker_demo.dir/src/PowerRuneVisualizer.cpp.s
 .PHONY : src/PowerRuneVisualizer.cpp.s
 
+src/RollPredictor.o: src/RollPredictor.cpp.o
+.PHONY : src/RollPredictor.o
+
+# target to build an object file
+src/RollPredictor.cpp.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/power_rune_tracker_demo.dir/build.make CMakeFiles/power_rune_tracker_demo.dir/src/RollPredictor.cpp.o
+.PHONY : src/RollPredictor.cpp.o
+
+src/RollPredictor.i: src/RollPredictor.cpp.i
+.PHONY : src/RollPredictor.i
+
+# target to preprocess a source file
+src/RollPredictor.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/power_rune_tracker_demo.dir/build.make CMakeFiles/power_rune_tracker_demo.dir/src/RollPredictor.cpp.i
+.PHONY : src/RollPredictor.cpp.i
+
+src/RollPredictor.s: src/RollPredictor.cpp.s
+.PHONY : src/RollPredictor.s
+
+# target to generate assembly for a file
+src/RollPredictor.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/power_rune_tracker_demo.dir/build.make CMakeFiles/power_rune_tracker_demo.dir/src/RollPredictor.cpp.s
+.PHONY : src/RollPredictor.cpp.s
+
 src/VideoInputMode.o: src/VideoInputMode.cpp.o
 .PHONY : src/VideoInputMode.o
 
@@ -369,6 +393,9 @@ help:
 	@echo "... src/PowerRuneVisualizer.o"
 	@echo "... src/PowerRuneVisualizer.i"
 	@echo "... src/PowerRuneVisualizer.s"
+	@echo "... src/RollPredictor.o"
+	@echo "... src/RollPredictor.i"
+	@echo "... src/RollPredictor.s"
 	@echo "... src/VideoInputMode.o"
 	@echo "... src/VideoInputMode.i"
 	@echo "... src/VideoInputMode.s"

@@ -56,7 +56,7 @@ public:
 
     /**
      * @brief 获取当前滤波后的姿态旋转矩阵（3x3 float）
-     * @param apply_jump_correction 若为 true，则在返回值上额外绕物体Y轴旋转 2π/5 * jump_a_
+     * @param apply_jump_correction 若为 true，则在返回值上额外绕物体Y轴旋转 2π/5 * jump_count_
      */
     cv::Mat getRotation(bool apply_jump_correction = false) const;
 
@@ -78,7 +78,7 @@ public:
     /**
      * @brief 利用当前滤波姿态矩阵和角速度进行前向预测
      * @param delta_t                预测时间（秒），>0 表示向未来预测
-     * @param apply_jump_correction  若为 true，则在返回值上额外绕物体Y轴旋转 2π/5 * jump_a_
+     * @param apply_jump_correction  若为 true，则在返回值上额外绕物体Y轴旋转 2π/5 * jump_count_
      * @return 预测时间后的姿态旋转矩阵（3x3 float），仅绕 Y 轴旋转
      */
     cv::Mat predictRotation(float delta_t, bool apply_jump_correction = false) const;
@@ -127,7 +127,7 @@ private:
     static Eigen::Quaternionf rotateAroundLocalY(const Eigen::Quaternionf& q, float angle);
 
     /**
-     * @brief 根据累计跳变 jump_a_ 绕自身局部 Y 轴施加反向修正旋转 -2π/5 * jump_a_
+     * @brief 根据累计跳变 jump_count_ 绕自身局部 Y 轴施加反向修正旋转 -2π/5 * jump_count_
      * @param q 原始四元数
      * @return 修正后的四元数
      */
@@ -146,7 +146,7 @@ private:
 
     // 跳变累计信息
     bool flip_ = false;
-    int  jump_a_ = 0;
+    int  jump_count_ = 0;
 
     // 将状态重置为初始值（由构造函数和 reset() 共用）
     void resetState();
