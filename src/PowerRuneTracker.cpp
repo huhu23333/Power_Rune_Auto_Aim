@@ -46,6 +46,12 @@ PowerRuneTracker::process(const cv::Mat& frame,
         cv::Vec3f pr_world_euler = coordinate_transform_.pnpRvecToWorldEuler(combined_pose.rvec);
         cv::Mat pr_world_rot_mat = CoordinateTransform::eulerToRotationMatrix(pr_world_euler);
 
+        // 填充可视化数据
+        vis_data.raw_pose.world_pos   = pr_world_posi;
+        vis_data.raw_pose.world_euler = pr_world_euler;
+        vis_data.raw_pose.world_tvec  = combined_pose.tvec;
+        vis_data.raw_pose.world_rot_mat = pr_world_rot_mat;
+
         // Y轴滤波 (自动初始化 + 更新，dt 在 filter 内部自动计算)
         if (std::chrono::duration<float>(frame_timestamp - last_valid_timestamp_).count() < 0.1f) {
             y_axis_filter_.update(pr_world_posi, pr_world_rot_mat, frame_timestamp, true);
@@ -55,16 +61,11 @@ PowerRuneTracker::process(const cv::Mat& frame,
         last_valid_timestamp_ = frame_timestamp;
 
         // 填充可视化数据
-        vis_data.raw_pose.world_pos   = pr_world_posi;
-        vis_data.raw_pose.world_euler = pr_world_euler;
-        vis_data.raw_pose.world_tvec  = combined_pose.tvec;
-        vis_data.raw_pose.world_rot_mat = pr_world_rot_mat;
         vis_data.filtered_pose.filtered_omega = y_axis_filter_.getAngularVelocity();
         vis_data.filtered_pose.jump_a         = y_axis_filter_.getJumpA();
         vis_data.filtered_pose.flip           = y_axis_filter_.getFlip();
         vis_data.filtered_pose.filtered_pos   = y_axis_filter_.getPosition();
         vis_data.filtered_pose.filtered_R     = y_axis_filter_.getRotation(true);
-        
         vis_data.predicted_pose.predicted_R   = y_axis_filter_.predictRotation(0.3f, true);
     } else {
         if (std::chrono::duration<float>(frame_timestamp - last_valid_timestamp_).count() > 3.0f) {
