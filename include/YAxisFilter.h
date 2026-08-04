@@ -30,11 +30,13 @@ public:
      * @param alpha_fast   绕轴自旋（平行方向）的增益，推荐 1.0，实现快速响应
      * @param alpha_pos    位置更新增益，推荐 0.01~0.05，越小越平滑
      * @param alpha_omega  角速度更新的增益，推荐 0.01~0.1，越小越平滑
+     * @param alpha_reg    正则化增益，促使局部Y轴平行于全局XY平面，0 表示禁用
      */
-    YAxisFilter(float alpha_slow  = 0.1f,
+    YAxisFilter(float alpha_slow  = 0.05f,
                 float alpha_fast  = 1.0f,
-                float alpha_pos   = 0.1f,
-                float alpha_omega = 0.05f);
+                float alpha_pos   = 0.05f,
+                float alpha_omega = 0.05f,
+                float alpha_reg   = 1.0f);
 
     /**
      * @brief 核心更新函数，自动检测首次调用并初始化。
@@ -154,6 +156,7 @@ private:
     float alpha_fast_;
     float alpha_pos_;
     float alpha_omega_;
+    float alpha_reg_;
 };
 
 #endif // Y_AXIS_FILTER_H

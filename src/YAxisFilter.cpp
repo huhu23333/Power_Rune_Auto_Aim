@@ -26,8 +26,8 @@ cv::Mat YAxisFilter::quaternionToMat(const Eigen::Quaternionf& q)
 }
 
 // 构造函数
-YAxisFilter::YAxisFilter(float alpha_slow, float alpha_fast, float alpha_pos, float alpha_omega)
-    : alpha_slow_(alpha_slow), alpha_fast_(alpha_fast), alpha_pos_(alpha_pos), alpha_omega_(alpha_omega)
+YAxisFilter::YAxisFilter(float alpha_slow, float alpha_fast, float alpha_pos, float alpha_omega, float alpha_reg)
+    : alpha_slow_(alpha_slow), alpha_fast_(alpha_fast), alpha_pos_(alpha_pos), alpha_omega_(alpha_omega), alpha_reg_(alpha_reg)
 {
     resetState();
 }
@@ -261,6 +261,18 @@ void YAxisFilter::update(const cv::Vec3f& obs_pos, const cv::Mat& obs_rot,
 
     // 7. 分别应用不同增益到姿态修正
     Eigen::Vector3f dtheta_final = alpha_slow_ * dtheta_tilt + alpha_fast_ * dtheta_spin;
+
+    // 8. 正则化项：促使局部Y轴尽可能平行于全局XY平面
+    //    Cost: C = 0.5 * yz² (y轴Z分量越小越好)
+    //    ∇C = yz * (∂yz/∂yx, ∂yz/∂yy, ∂yz/∂yz) → 对旋转扰动 dθ，梯度 = yz * (yy, -yx, 0)
+    //    dθ_reg = -alpha_reg * yz * (yy, -yx, 0)   (梯度下降，且该方向 ⊥ y_axis，纯 tilt)
+    if (alpha_reg_ > 0.0f) {
+        float yz = y_axis.z();
+        Eigen::Vector3f dtheta_reg(-alpha_reg_ * yz * y_axis.y(),
+                                    alpha_reg_ * yz * y_axis.x(),
+                                    0.0f);
+        dtheta_final += dtheta_reg;
+    }
 
     // 8. 由最终误差构造修正四元数（采用角轴 -> 四元数）
     Eigen::Quaternionf q_corr;
