@@ -104,8 +104,8 @@ void RollPredictor::updateWithoutData(
         }
     }
 
-    // 若队列被清空则拟合失效
-    if (queue_.empty()) {
+    // 若队列过短则拟合失效
+    if (queue_.size() < min_data_points_) {
         fit_valid_ = false;
     }
 
@@ -147,7 +147,7 @@ struct RollResidual {
 
 void RollPredictor::performFit()
 {
-    if (queue_.size() < 5) {
+    if (queue_.size() < min_data_points_) {
         fit_valid_ = false;
         return;
     }
@@ -166,32 +166,122 @@ void RollPredictor::performFit()
         r_values[i] = static_cast<double>(queue_[i].continuous_roll);
     }
 
-    // Ceres 非线性最小二乘：同时优化 a, ω, o_t 三个参数
+    // ======== 第一阶段：粗搜索 ========
+
+    // ω 的绝对约束
+    constexpr double OMEGA_MIN = 1.884;
+    constexpr double OMEGA_MAX = 2.000;
+    constexpr double OMEGA_STEP = 0.005;       // 固定步长
+
+    // o_t 范围：对每个数据点 (t_i, r_i)，从线性模型 r ≈ (2.090-a)*(t+o_t) 反推 o_t
+    // a ∈ [0.780, 1.045] → 2.090-a ∈ [1.045, 1.310]
+    // 忽略余弦小振幅 (≤0.555 rad) → o_t ∈ [r_i/1.310-t_i, r_i/1.045-t_i]
+    // 对所有点取并集，外加半周期余弦相位裕度
+    constexpr double SLOPE_MIN = 1.310;  // min(2.090-a)
+    constexpr double SLOPE_MAX = 1.045;  // max(2.090-a)
+    constexpr double PERIOD_MARGIN = M_PI / OMEGA_MIN;  // 半周期 ≈ 1.67s
+
+    double ot_lower = std::numeric_limits<double>::max();
+    double ot_upper = std::numeric_limits<double>::lowest();
+    for (size_t i = 0; i < N; ++i) {
+        double o_i_min = r_values[i] / SLOPE_MIN - t_values[i];
+        double o_i_max = r_values[i] / SLOPE_MAX - t_values[i];
+        if (o_i_min < ot_lower) ot_lower = o_i_min;
+        if (o_i_max > ot_upper) ot_upper = o_i_max;
+    }
+    ot_lower -= PERIOD_MARGIN;
+    ot_upper += PERIOD_MARGIN;
+    constexpr double OT_STEP = 0.05;          // 固定步长
+
+    // a 的约束
+    constexpr double A_MIN = 0.780;
+    constexpr double A_MAX = 1.045;
+
+    double best_a     = 0.0;
+    double best_omega = 0.0;
+    double best_ot    = 0.0;
+    double best_rmse  = std::numeric_limits<double>::max();
+
+    for (double omega = OMEGA_MIN; omega <= OMEGA_MAX + 1e-9; omega += OMEGA_STEP) {
+        for (double ot = ot_lower; ot <= ot_upper + 1e-9; ot += OT_STEP) {
+            // 对于给定 (ω, o_t)，a 有闭式解
+            // 模型: r = a * (-cos(ω·τ)/ω - τ) + 2.090·τ,  τ = t + o_t
+            // 设 f_i = -cos(ω·τ_i)/ω - τ_i, y_i = r_i - 2.090·τ_i
+            // → a = Σ(f_i·y_i) / Σ(f_i²)
+
+            double sum_fy = 0.0;
+            double sum_ff = 0.0;
+
+            for (size_t i = 0; i < N; ++i) {
+                double tau = t_values[i] + ot;
+                double fi = -std::cos(omega * tau) / omega - tau;
+                double yi = r_values[i] - 2.090 * tau;
+                sum_fy += fi * yi;
+                sum_ff += fi * fi;
+            }
+
+            if (sum_ff < 1e-12) continue;
+
+            double a = sum_fy / sum_ff;
+            a = std::max(A_MIN, std::min(A_MAX, a));  // 钳制
+
+            // 计算 RMSE
+            double sum_sq = 0.0;
+            for (size_t i = 0; i < N; ++i) {
+                double tau = t_values[i] + ot;
+                double r_pred = -a / omega * std::cos(omega * tau) + (2.090 - a) * tau;
+                double err = r_values[i] - r_pred;
+                sum_sq += err * err;
+            }
+            double rmse = std::sqrt(sum_sq / static_cast<double>(N));
+
+            if (rmse < best_rmse) {
+                best_rmse  = rmse;
+                best_a     = a;
+                best_omega = omega;
+                best_ot    = ot;
+            }
+        }
+    }
+
+    if (best_rmse >= std::numeric_limits<double>::max()) {
+        fit_valid_ = false;
+        return;
+    }
+
+    // ======== 第二阶段：Ceres 精化 ========
+
+    // 缩小搜索范围：粗最优值周围 ± 步长 * 2，同时限制在原始边界内
+    double omega_lower = std::max(OMEGA_MIN, best_omega - OMEGA_STEP * 2);
+    double omega_upper = std::min(OMEGA_MAX, best_omega + OMEGA_STEP * 2);
+    double ot_lower_ref = std::max(ot_lower, best_ot - OT_STEP * 2);
+    double ot_upper_ref = std::min(ot_upper, best_ot + OT_STEP * 2);
+
     ceres::Problem problem;
 
-    // 初始值取约束范围的中点
-    double a_init     = 0.9125;  // (0.780 + 1.045) / 2
-    double omega_init = 1.942;   // (1.884 + 2.000) / 2
-    double ot_init    = 0.0;
+    double a_ref     = best_a;
+    double omega_ref = best_omega;
+    double ot_ref    = best_ot;
 
     for (size_t i = 0; i < N; ++i) {
         problem.AddResidualBlock(
             new ceres::AutoDiffCostFunction<RollResidual, 1, 1, 1, 1>(
                 new RollResidual(t_values[i], r_values[i])),
             nullptr,
-            &a_init, &omega_init, &ot_init);
+            &a_ref, &omega_ref, &ot_ref);
     }
 
-    // 设置参数边界（仅 a 和 omega 有约束，o_t 无约束）
-    problem.SetParameterLowerBound(&a_init, 0, 0.780);
-    problem.SetParameterUpperBound(&a_init, 0, 1.045);
-    problem.SetParameterLowerBound(&omega_init, 0, 1.884);
-    problem.SetParameterUpperBound(&omega_init, 0, 2.000);
+    problem.SetParameterLowerBound(&a_ref, 0, A_MIN);
+    problem.SetParameterUpperBound(&a_ref, 0, A_MAX);
+    problem.SetParameterLowerBound(&omega_ref, 0, omega_lower);
+    problem.SetParameterUpperBound(&omega_ref, 0, omega_upper);
+    problem.SetParameterLowerBound(&ot_ref, 0, ot_lower_ref);
+    problem.SetParameterUpperBound(&ot_ref, 0, ot_upper_ref);
 
     ceres::Solver::Options options;
     options.linear_solver_type  = ceres::DENSE_QR;
     options.minimizer_progress_to_stdout = false;
-    options.max_num_iterations = 100;
+    options.max_num_iterations = 50;
     options.function_tolerance = 1e-6;
 
     ceres::Solver::Summary summary;
@@ -199,11 +289,15 @@ void RollPredictor::performFit()
 
     if (summary.termination_type == ceres::CONVERGENCE ||
         summary.termination_type == ceres::NO_CONVERGENCE) {
-        a_fitted_     = static_cast<float>(a_init);
-        omega_fitted_ = static_cast<float>(omega_init);
-        o_t_fitted_   = static_cast<float>(ot_init);
+        a_fitted_     = static_cast<float>(a_ref);
+        omega_fitted_ = static_cast<float>(omega_ref);
+        o_t_fitted_   = static_cast<float>(ot_ref);
         fit_valid_    = true;
     } else {
-        fit_valid_ = false;
+        // Ceres 失败，回退到粗搜索结果
+        a_fitted_     = static_cast<float>(best_a);
+        omega_fitted_ = static_cast<float>(best_omega);
+        o_t_fitted_   = static_cast<float>(best_ot);
+        fit_valid_    = true;
     }
 }
