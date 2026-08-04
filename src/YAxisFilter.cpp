@@ -178,7 +178,7 @@ void YAxisFilter::update(const cv::Vec3f& obs_pos, const cv::Mat& obs_rot,
     // 提前将观测转为四元数
     Eigen::Quaternionf q_meas = matToQuaternion(obs_rot);
 
-    if ((dt > 1e-6f) && update_omega) {
+    if ((dt > 1e-6f)) {
         // ====== 在临时副本上计算 R2（正常预测）和 R3（完整更新后姿态） ======
         Eigen::Quaternionf q_temp = q_est_;
         float omega_temp = omega_est_;
