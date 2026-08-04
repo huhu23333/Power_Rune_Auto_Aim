@@ -14,28 +14,35 @@
  * @brief 可视化所需的数据打包结构体
  *
  * 由数据处理流程(PowerRuneTracker)填充，传递给PowerRuneVisualizer进行绘制。
+ * 内部按数据来源分组为嵌套结构体。
  */
 struct VisualizationData {
-    // ---- 文字显示 ----
-    cv::Vec3f world_pos   = cv::Vec3f(0, 0, 0);
-    cv::Vec3f world_euler = cv::Vec3f(0, 0, 0);
-    float filtered_omega  = 0.0f;
-    int   jump_a          = 0;
-    bool  flip            = false;
+    // ---- 检测数据(来自YoloPoseInfer推理) ----
+    struct DetectionData {
+        std::vector<PoseDetection> detections;
+    } detection;
 
-    // ---- 滤波后位姿绘制 ----
-    cv::Vec3f filtered_pos;
-    cv::Mat   filtered_R;
+    // ---- 原始位姿数据(来自PnP解算+坐标转换) ----
+    struct RawPoseData {
+        cv::Vec3f world_pos   = cv::Vec3f(0, 0, 0);
+        cv::Vec3f world_euler = cv::Vec3f(0, 0, 0);
+        cv::Vec3f world_tvec;
+        cv::Mat   world_rot_mat;
+    } raw_pose;
 
-    // ---- 预测位姿绘制 ----
-    cv::Mat predicted_R;
+    // ---- 滤波数据(来自YAxisFilter) ----
+    struct FilteredPoseData {
+        float filtered_omega  = 0.0f;
+        int   jump_a          = 0;
+        bool  flip            = false;
+        cv::Vec3f filtered_pos;
+        cv::Mat   filtered_R;
+    } filtered_pose;
 
-    // ---- 原始位姿(未滤波) ----
-    cv::Vec3f raw_world_pos;
-    cv::Mat   raw_world_rot_mat;
-
-    // ---- 检测框绘制 ----
-    std::vector<PoseDetection> detections;
+    // ---- 预测数据(来自YAxisFilter::predictRotation) ----
+    struct PredictedPoseData {
+        cv::Mat predicted_R;
+    } predicted_pose;
 };
 
 /**

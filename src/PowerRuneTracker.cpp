@@ -35,7 +35,7 @@ PowerRuneTracker::process(const cv::Mat& frame,
 
     // 打包可视化数据
     VisualizationData vis_data;
-    vis_data.detections = detections;
+    vis_data.detection.detections = detections;
 
     // 数据处理: 位姿解算 + 坐标转换 + 滤波 + 预测
     CombinedPoseResult combined_pose = pose_solver_.estimateCombinedPose(detections);
@@ -55,16 +55,17 @@ PowerRuneTracker::process(const cv::Mat& frame,
         last_valid_timestamp_ = frame_timestamp;
 
         // 填充可视化数据
-        vis_data.world_pos       = pr_world_posi;
-        vis_data.world_euler     = pr_world_euler;
-        vis_data.raw_world_pos      = pr_world_posi;
-        vis_data.raw_world_rot_mat  = pr_world_rot_mat;
-        vis_data.filtered_omega  = y_axis_filter_.getAngularVelocity();
-        vis_data.jump_a          = y_axis_filter_.getJumpA();
-        vis_data.flip            = y_axis_filter_.getFlip();
-        vis_data.filtered_pos    = y_axis_filter_.getPosition();
-        vis_data.filtered_R      = y_axis_filter_.getRotation(true);
-        vis_data.predicted_R     = y_axis_filter_.predictRotation(0.3f, true);
+        vis_data.raw_pose.world_pos   = pr_world_posi;
+        vis_data.raw_pose.world_euler = pr_world_euler;
+        vis_data.raw_pose.world_tvec  = combined_pose.tvec;
+        vis_data.raw_pose.world_rot_mat = pr_world_rot_mat;
+        vis_data.filtered_pose.filtered_omega = y_axis_filter_.getAngularVelocity();
+        vis_data.filtered_pose.jump_a         = y_axis_filter_.getJumpA();
+        vis_data.filtered_pose.flip           = y_axis_filter_.getFlip();
+        vis_data.filtered_pose.filtered_pos   = y_axis_filter_.getPosition();
+        vis_data.filtered_pose.filtered_R     = y_axis_filter_.getRotation(true);
+        
+        vis_data.predicted_pose.predicted_R   = y_axis_filter_.predictRotation(0.3f, true);
     } else {
         if (std::chrono::duration<float>(frame_timestamp - last_valid_timestamp_).count() > 3.0f) {
             y_axis_filter_.reset();

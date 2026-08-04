@@ -41,28 +41,28 @@ void PowerRuneVisualizer::render(Mat& image,
                                   const CoordinateTransform& coordinate_transform,
                                   const PowerRunePoseSolver& pose_solver) const {
     // 1. 绘制检测框
-    // drawDetections(image, data.detections);
+    // drawDetections(image, data.detection.detections);
 
     // 2. 绘制世界坐标和欧拉角文字
-    string label = format("%.3f   %.3f   %.3f", data.world_pos[0], data.world_pos[1], data.world_pos[2]);
+    string label = format("%.3f   %.3f   %.3f", data.raw_pose.world_pos[0], data.raw_pose.world_pos[1], data.raw_pose.world_pos[2]);
     putText(image, label, Point(20, 80),
         FONT_HERSHEY_SIMPLEX, 1, COLOR_WHITE, 2);
-    label = format("%.3f   %.3f   %.3f", data.world_euler[0], data.world_euler[1], data.world_euler[2]);
+    label = format("%.3f   %.3f   %.3f", data.raw_pose.world_euler[0], data.raw_pose.world_euler[1], data.raw_pose.world_euler[2]);
     putText(image, label, Point(20, 120),
         FONT_HERSHEY_SIMPLEX, 1, COLOR_WHITE, 2);
 
     // 3. 绘制角速度和跳变信息
-    label = format("%.3f", data.filtered_omega);
+    label = format("%.3f", data.filtered_pose.filtered_omega);
     putText(image, label, Point(20, 160),
         FONT_HERSHEY_SIMPLEX, 1, COLOR_WHITE, 2);
-    label = format("%d", data.jump_a);
+    label = format("%d", data.filtered_pose.jump_a);
     putText(image, label, Point(200, 160),
-        FONT_HERSHEY_SIMPLEX, 1, data.flip ? Scalar(255, 0, 255) : Scalar(0, 255, 0), 2);
+        FONT_HERSHEY_SIMPLEX, 1, data.filtered_pose.flip ? Scalar(255, 0, 255) : Scalar(0, 255, 0), 2);
 
     // 4. 绘制滤波后的位姿：白色五边形 + CMY 三轴(粗线)
-    if (!data.filtered_R.empty()) {
+    if (!data.filtered_pose.filtered_R.empty()) {
         drawPoseAxes(
-            image, data.filtered_pos, data.filtered_R,
+            image, data.filtered_pose.filtered_pos, data.filtered_pose.filtered_R,
             COLOR_WHITE, 3,                             // 白色五边形, 线宽3
             {Scalar(0, 255, 255),
              Scalar(255, 0, 255),
@@ -73,9 +73,9 @@ void PowerRuneVisualizer::render(Mat& image,
     }
 
     // 5. 绘制预测位姿：白色五边形(不绘制) + CMY 三轴(细线)
-    if (!data.predicted_R.empty()) {
+    if (!data.predicted_pose.predicted_R.empty()) {
         drawPoseAxes(
-            image, data.filtered_pos, data.predicted_R,
+            image, data.filtered_pose.filtered_pos, data.predicted_pose.predicted_R,
             COLOR_WHITE, 0,                             // 白色五边形, 线宽0(不绘制)
             {Scalar(0, 255, 255),
              Scalar(255, 0, 255),
@@ -86,9 +86,9 @@ void PowerRuneVisualizer::render(Mat& image,
     }
 
     // 6. 绘制滤波前的原始位姿：灰色五边形 + RGB 三轴(细线)
-    // if (!data.raw_world_rot_mat.empty()) {
+    // if (!data.raw_pose.world_rot_mat.empty()) {
     //     drawPoseAxes(
-    //         image, data.raw_world_pos, data.raw_world_rot_mat,
+    //         image, data.raw_pose.world_pos, data.raw_pose.world_rot_mat,
     //         COLOR_GRAY, 2,                               // 灰色五边形, 线宽2
     //         {Scalar(255, 0, 0),
     //             Scalar(0, 255, 0),
