@@ -155,7 +155,7 @@ std::pair<Eigen::Quaternionf, int> YAxisFilter::specialPrediction(
 // 核心更新（带角速度预测-校正与五边形对称跳变检测，自动初始化）
 void YAxisFilter::update(const cv::Vec3f& obs_pos, const cv::Mat& obs_rot,
                          const std::chrono::steady_clock::time_point& frame_timestamp,
-                         bool update_omega)
+                         bool is_continuous)
 {
     // 自动初始化
     if (!inited_) {
@@ -220,7 +220,7 @@ void YAxisFilter::update(const cv::Vec3f& obs_pos, const cv::Mat& obs_rot,
         Eigen::Matrix3f R3_mat = q_R3.toRotationMatrix();
         float min_angle = minAngleDuringRotation(R1, R2_mat, R3_mat);
 
-        if (min_angle > static_cast<float>(M_PI) / 5.0f) {
+        if ((min_angle > static_cast<float>(M_PI) / 5.0f) || !is_continuous) {
             // 特殊预测：尝试 ±2π/5 偏移，选择最接近 R3 的候选
             auto [q_candidate, a] = specialPrediction(q_R1, q_R3, omega_est_, dt);
             q_est_ = q_candidate;
@@ -255,7 +255,7 @@ void YAxisFilter::update(const cv::Vec3f& obs_pos, const cv::Mat& obs_rot,
     Eigen::Vector3f dtheta_tilt = dtheta - dtheta_spin;      // 垂直分量
 
     // 6. 角速度校正：spin_scalar 是预测后剩余的角误差，spin_scalar/dt 即角速度误差
-    if (update_omega && dt > 1e-6f) {
+    if (is_continuous && dt > 1e-6f) {
         omega_est_ += alpha_omega_ * spin_scalar / dt;
     }
 

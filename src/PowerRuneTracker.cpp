@@ -53,7 +53,7 @@ PowerRuneTracker::process(const cv::Mat& frame,
         vis_data.raw_pose.world_rot_mat = pr_world_rot_mat;
 
         // Y轴滤波 (自动初始化 + 更新，dt 在 filter 内部自动计算)
-        if (std::chrono::duration<float>(frame_timestamp - last_valid_timestamp_).count() < 0.1f) {
+        if (std::chrono::duration<float>(frame_timestamp - last_valid_timestamp_).count() < 0.05f) {
             y_axis_filter_.update(pr_world_posi, pr_world_rot_mat, frame_timestamp, true);
         } else {
             y_axis_filter_.update(pr_world_posi, pr_world_rot_mat, frame_timestamp, false);
@@ -65,7 +65,7 @@ PowerRuneTracker::process(const cv::Mat& frame,
         vis_data.filtered_pose.jump_a         = y_axis_filter_.getJumpA();
         vis_data.filtered_pose.flip           = y_axis_filter_.getFlip();
         vis_data.filtered_pose.filtered_pos   = y_axis_filter_.getPosition();
-        vis_data.filtered_pose.filtered_R     = y_axis_filter_.getRotation(true);
+        vis_data.filtered_pose.filtered_R     = y_axis_filter_.getRotation(false);
         vis_data.filtered_pose.predicted_R    = y_axis_filter_.predictRotation(0.3f, true);
 
         // Roll 预测器: 输入 = rotationMatrixToEuler(filtered_R) 的 roll 分量(第三分量)

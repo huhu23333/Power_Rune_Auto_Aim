@@ -47,7 +47,7 @@ public:
      */
     void update(const cv::Vec3f& obs_pos, const cv::Mat& obs_rot,
                 const std::chrono::steady_clock::time_point& frame_timestamp,
-                bool update_omega = true);
+                bool is_continuous = true);
 
     /**
      * @brief 获取当前滤波后的位置
