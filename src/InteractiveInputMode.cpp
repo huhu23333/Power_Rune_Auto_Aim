@@ -8,7 +8,8 @@ InteractiveInputMode::InteractiveInputMode() {
     cout << "\nInteractive mode: enter image path (type 'q' to quit):" << endl;
 }
 
-bool InteractiveInputMode::getNextFrame(cv::Mat& frame) {
+bool InteractiveInputMode::getNextFrame(cv::Mat& frame,
+                                        std::chrono::steady_clock::time_point& timestamp) {
     while (true) {
         cout << "> " << flush;
         string input_path;
@@ -26,6 +27,7 @@ bool InteractiveInputMode::getNextFrame(cv::Mat& frame) {
             cerr << "Failed to read image: " << input_path << endl;
             continue;
         }
+        timestamp = std::chrono::steady_clock::now();
         return true;
     }
 }

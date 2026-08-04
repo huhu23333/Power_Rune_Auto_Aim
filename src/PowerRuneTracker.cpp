@@ -61,7 +61,6 @@ void PowerRuneTracker::process(Mat& image,
     try {
         CombinedPoseResult combined_pose = pose_solver_.estimateCombinedPose(detections);
         if (combined_pose.valid()) {
-            cout << "Combined pose solved successfully" << endl;
             cv::Vec3f pr_pnp_posi = coordinate_transform_.pnpTvecToPosi(combined_pose.tvec);
             cv::Vec3f pr_cam_posi = coordinate_transform_.pnpToCam_posi(pr_pnp_posi);
             cv::Vec3f pr_world_posi = coordinate_transform_.camToWorld_posi(pr_cam_posi);
@@ -138,8 +137,10 @@ void PowerRuneTracker::process(Mat& image,
             //     coordinate_transform_, pose_solver_
             // );
 
+            // cout << "Combined pose solved successfully" << endl;
+
         } else {
-            cout << "Combined pose failed, error_code: " << combined_pose.error_code << endl;
+            // cout << "Combined pose failed, error_code: " << combined_pose.error_code << endl;
         }
     } catch (const exception&) {}
 }

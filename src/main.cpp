@@ -83,35 +83,28 @@ int main(int argc, char** argv) {
 
     // 5. 统一主循环
     Mat frame;
-    auto last_time = chrono::steady_clock::now();
     int last_wait_key_delay = 0;
-    while (input_mode->getNextFrame(frame)) {
+    while (true) {
         auto time_for_wait_key = chrono::steady_clock::now();
-        auto time = chrono::steady_clock::now();
+        auto process_start = chrono::steady_clock::now();
 
-        if (frame.empty()) continue;
-
-        auto infer_start = chrono::steady_clock::now();
-        vector<PoseDetection> detections = infer.infer(frame, conf_threshold);
-        auto infer_end = chrono::steady_clock::now();
-        double infer_ms = chrono::duration<double, milli>(infer_end - infer_start).count();
-
-        Mat display = frame.clone();
-        tracker.process(display, detections, time);
-
-        double total_ms = chrono::duration<double, milli>(time - last_time).count();
-        last_time = time;
-
-        string info;
-        if (total_ms > 0.0) {
-            double total_fps = 1000.0 / total_ms;
-            info = format("Inference: %.1f ms | Detections: %zu | Mode: %s | Total: %.1f ms (%.1f FPS, sleep %d ms)",
-                          infer_ms, detections.size(), input_mode->getName().c_str(),
-                          total_ms, total_fps, last_wait_key_delay);
-        } else {
-            info = format("Inference: %.1f ms | Detections: %zu | Mode: %s",
-                          infer_ms, detections.size(), input_mode->getName().c_str());
+        std::chrono::steady_clock::time_point frame_timestamp;
+        if (!input_mode->getNextFrame(frame, frame_timestamp)) break;
+        if (frame.empty()) {
+            std::cout << "Warning: empty frame" << std::endl;
+            continue;
         }
+        vector<PoseDetection> detections = infer.infer(frame, conf_threshold);
+        Mat display = frame.clone();
+        tracker.process(display, detections, frame_timestamp);
+
+        auto process_end = chrono::steady_clock::now();
+        double process_ms = chrono::duration<double, milli>(process_end - process_start).count();
+        string info;
+        float total_fps = process_ms > 0.0f ? 1000.0f / process_ms : 0.0f;
+        info = format("Detections: %zu | Mode: %s | Process: %.1f ms (max %.1f FPS, sleep %d ms)",
+                        detections.size(), input_mode->getName().c_str(),
+                        process_ms, total_fps, last_wait_key_delay);
         putText(display, info, Point(10, 30), FONT_HERSHEY_SIMPLEX, 0.6, Scalar(0, 255, 0), 2);
 
         imshow("YOLO-pose Detection", display);

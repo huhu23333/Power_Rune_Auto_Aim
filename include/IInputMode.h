@@ -2,6 +2,7 @@
 #define IINPUTMODE_H
 
 #include <opencv2/opencv.hpp>
+#include <chrono>
 #include <string>
 
 /**
@@ -17,11 +18,13 @@ public:
 
     /**
      * @brief Retrieve the next frame from the input source.
-     * @param frame  [out] The captured frame (clone-safe).
-     * @return true   Frame was retrieved successfully.
-     * @return false  No more frames available (source ended or user quit).
+     * @param frame      [out] The captured frame (clone-safe).
+     * @param timestamp  [out] The timestamp associated with this frame.
+     * @return true      Frame was retrieved successfully.
+     * @return false     No more frames available (source ended or user quit).
      */
-    virtual bool getNextFrame(cv::Mat& frame) = 0;
+    virtual bool getNextFrame(cv::Mat& frame,
+                              std::chrono::steady_clock::time_point& timestamp) = 0;
 
     /**
      * @brief Human-readable name of this input mode (e.g. "Interactive", "Video").

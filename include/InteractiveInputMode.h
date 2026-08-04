@@ -2,6 +2,7 @@
 #define INTERACTIVEINPUTMODE_H
 
 #include "IInputMode.h"
+#include <chrono>
 #include <string>
 
 /**
@@ -15,7 +16,8 @@ class InteractiveInputMode : public IInputMode {
 public:
     InteractiveInputMode();
 
-    bool getNextFrame(cv::Mat& frame) override;
+    bool getNextFrame(cv::Mat& frame,
+                      std::chrono::steady_clock::time_point& timestamp) override;
     std::string getName() const override { return "Interactive"; }
     int getWaitKeyDelay() const override { return 0; }  // wait indefinitely
 
