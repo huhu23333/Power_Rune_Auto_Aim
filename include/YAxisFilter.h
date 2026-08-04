@@ -36,24 +36,13 @@ public:
                 float alpha_omega = 0.05f);
 
     /**
-     * @brief 初始化滤波器状态（初始位置和姿态）
-     * @param init_pos  初始位置
-     * @param init_rot  初始旋转矩阵（3x3 float），必须为正交归一化矩阵
-     */
-    void initialize(const cv::Vec3f& init_pos, const cv::Mat& init_rot);
-
-
-    struct UpdateInfos {
-        bool jumped = false;
-        int jump_a = 0;
-    };
-    /**
-     * @brief 核心更新函数，输入观测值和时间步长，更新内部状态
+     * @brief 核心更新函数，自动检测首次调用并初始化。
+     *        输入观测值和时间步长，更新内部状态。
      * @param obs_pos  观测到的位置
      * @param obs_rot  观测到的姿态旋转矩阵（3x3 float）
      * @param dt       距离上一帧的时间间隔（秒），用于角速度积分预测
      */
-    UpdateInfos update(const cv::Vec3f& obs_pos, const cv::Mat& obs_rot, float dt);
+    void update(const cv::Vec3f& obs_pos, const cv::Mat& obs_rot, float dt);
 
     /**
      * @brief 获取当前滤波后的位置
@@ -69,6 +58,16 @@ public:
      * @brief 获取当前估计的绕 Y 轴角速度（rad/s）
      */
     float getAngularVelocity() const;
+
+    /**
+     * @brief 获取跳变累计计数 a
+     */
+    int getJumpA() const;
+
+    /**
+     * @brief 获取当前 flip 状态
+     */
+    bool getFlip() const;
 
     /**
      * @brief 利用当前滤波姿态矩阵和角速度进行前向预测
@@ -106,10 +105,17 @@ private:
         const Eigen::Quaternionf& q_R3,
         float omega, float dt);
 
+    // 初始化状态
+    bool inited_ = false;
+
     // 状态
     cv::Vec3f p_est_;                 // 滤波位置
     Eigen::Quaternionf q_est_;        // 滤波姿态（四元数）
     float omega_est_;                 // 绕 Y 轴角速度估计 (rad/s)
+
+    // 跳变累计信息
+    bool flip_ = false;
+    int  jump_a_ = 0;
 
     // 增益参数
     float alpha_slow_;

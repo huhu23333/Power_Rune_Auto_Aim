@@ -1365,7 +1365,7 @@ CMakeFiles/power_rune_tracker_demo.dir/src/PowerRunePoseSolver.cpp.o: ../src/Pow
 CMakeFiles/power_rune_tracker_demo.dir/src/PowerRuneTracker.cpp.o: ../src/PowerRuneTracker.cpp \
   /usr/include/stdc-predef.h \
   ../include/PowerRuneTracker.h \
-  ../include/PowerRunePoseSolver.h \
+  ../include/YoloPoseInfer.h \
   /usr/include/opencv4/opencv2/opencv.hpp \
   /usr/include/opencv4/opencv2/opencv_modules.hpp \
   /usr/include/opencv4/opencv2/core.hpp \
@@ -1784,7 +1784,6 @@ CMakeFiles/power_rune_tracker_demo.dir/src/PowerRuneTracker.cpp.o: ../src/PowerR
   /usr/include/opencv4/opencv2/video.hpp \
   /usr/include/opencv4/opencv2/video/tracking.hpp \
   /usr/include/opencv4/opencv2/video/background_segm.hpp \
-  ../include/YoloPoseInfer.h \
   /usr/include/openvino/openvino.hpp \
   /usr/include/openvino/core/core.hpp \
   /usr/include/openvino/core/attribute_adapter.hpp \
@@ -1877,6 +1876,7 @@ CMakeFiles/power_rune_tracker_demo.dir/src/PowerRuneTracker.cpp.o: ../src/PowerR
   /usr/include/openvino/runtime/properties.hpp \
   /usr/include/openvino/runtime/remote_context.hpp \
   /usr/include/openvino/runtime/remote_tensor.hpp \
+  ../include/PowerRunePoseSolver.h \
   ../include/CoordinateTransform.h \
   ../include/YAxisFilter.h \
   /usr/include/eigen3/Eigen/Geometry \
@@ -2051,7 +2051,8 @@ CMakeFiles/power_rune_tracker_demo.dir/src/PowerRuneTracker.cpp.o: ../src/PowerR
   /usr/include/eigen3/Eigen/src/Geometry/ParametrizedLine.h \
   /usr/include/eigen3/Eigen/src/Geometry/AlignedBox.h \
   /usr/include/eigen3/Eigen/src/Geometry/Umeyama.h \
-  /usr/include/eigen3/Eigen/src/Geometry/arch/Geometry_SIMD.h
+  /usr/include/eigen3/Eigen/src/Geometry/arch/Geometry_SIMD.h \
+  ../include/PowerRuneVisualizer.h
 
 CMakeFiles/power_rune_tracker_demo.dir/src/PowerRuneVisualizer.cpp.o: ../src/PowerRuneVisualizer.cpp \
   /usr/include/stdc-predef.h \
@@ -4512,8 +4513,8 @@ CMakeFiles/power_rune_tracker_demo.dir/src/main.cpp.o: ../src/main.cpp \
   /usr/include/openvino/runtime/remote_context.hpp \
   /usr/include/openvino/runtime/remote_tensor.hpp \
   ../include/PowerRuneTracker.h \
-  ../include/PowerRunePoseSolver.h \
   ../include/YoloPoseInfer.h \
+  ../include/PowerRunePoseSolver.h \
   ../include/CoordinateTransform.h \
   ../include/YAxisFilter.h \
   /usr/include/eigen3/Eigen/Geometry \

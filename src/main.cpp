@@ -1,6 +1,5 @@
 #include "YoloPoseInfer.h"
 #include "PowerRuneTracker.h"
-#include "PowerRuneVisualizer.h"
 #include "IInputMode.h"
 #include "InteractiveInputMode.h"
 #include "VideoInputMode.h"
@@ -25,6 +24,8 @@ static const CameraIntrinsics intrinsics{
     960, 540,
     1920, 1080
 };
+
+static const DistortionCoefficients distortion{0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
 
 static void printUsage(const char* prog_name) {
     cout << "Usage:" << endl;
@@ -62,32 +63,27 @@ int main(int argc, char** argv) {
     cout << "Device: " << device << endl;
     cout << "Confidence threshold: " << conf_threshold << endl;
 
-    // 3. 初始化追踪器 (纯数据处理)
-    PowerRuneTracker tracker(intrinsics);
-
-    // 4. 初始化可视化器 (纯绘制)
-    PowerRuneVisualizer visualizer;
-
-    // 5. 选择输入模式
+    // 3. 选择输入模式
     unique_ptr<IInputMode> input_mode;
     try {
         if (argc >= 2) {
-            // Video mode: argument treated as video file path
             input_mode = make_unique<VideoInputMode>(argv[1]);
         } else {
-            // Interactive mode (default)
             input_mode = make_unique<InteractiveInputMode>();
         }
     } catch (const exception& ex) {
         cerr << "[ERROR] " << ex.what() << endl;
         return -1;
     }
-
     cout << "Input mode: " << input_mode->getName() << endl;
 
-    // 6. 统一主循环
+    // 4. 初始化追踪流水线（内部持有 PoseSolver、CoordinateTransform、YAxisFilter、Visualizer）
+    PowerRuneTracker tracker(infer, intrinsics, distortion, conf_threshold);
+
+    // 5. 统一主循环
     Mat frame;
     int last_wait_key_delay = 0;
+
     while (true) {
         auto process_start = chrono::steady_clock::now();
 
@@ -98,40 +94,19 @@ int main(int argc, char** argv) {
             continue;
         }
 
-        // 推理
-        vector<PoseDetection> detections = infer.infer(frame, conf_threshold);
-
-        // 数据处理: 位姿解算 + 坐标转换 + 滤波 + 预测
-        TrackerResult tracker_result = tracker.process(detections, frame_timestamp);
-
-        // 打包可视化数据
-        VisualizationData vis_data;
-        if (tracker_result.valid) {
-            vis_data.world_pos       = tracker_result.world_pos;
-            vis_data.world_euler     = tracker_result.world_euler;
-            vis_data.filtered_omega  = tracker_result.filtered_omega;
-            vis_data.jump_a          = tracker_result.jump_a;
-            vis_data.flip            = tracker_result.flip;
-            vis_data.filtered_pos    = tracker_result.filtered_pos;
-            vis_data.filtered_R      = tracker_result.filtered_R;
-            vis_data.predicted_R     = tracker_result.predicted_R;
-            vis_data.raw_world_pos      = tracker_result.world_pos;
-            vis_data.raw_world_rot_mat  = tracker_result.world_rot_mat;
-            vis_data.detections     = detections;
-        }
-
-        // 可视化绘制
-        Mat display = frame.clone();
-        visualizer.render(display, vis_data,
-                          tracker.getCoordinateTransform(),
-                          tracker.getPoseSolver());
+        // 追踪流水线: process_start ~ process_end 全部封装在 tracker.process() 中
+        // 包括：设置相机位姿、推理、位姿解算、坐标转换、滤波、预测、可视化渲染
+        // 所有时间点均来自 frame_timestamp，不调用 chrono::steady_clock::now()
+        PowerRuneTracker::ProcessResult process_result = tracker.process(frame, frame_timestamp);
+        Mat display = process_result.display;
+        size_t detection_count = process_result.detection_count;
 
         auto process_end = chrono::steady_clock::now();
         double process_ms = chrono::duration<double, milli>(process_end - process_start).count();
         string info;
         float total_fps = process_ms > 0.0f ? 1000.0f / process_ms : 0.0f;
         info = format("Detections: %zu | Mode: %s | Process: %.1f ms (max %.1f FPS, sleep %d ms, delayed %.1f ms)",
-                        detections.size(), input_mode->getName().c_str(),
+                        detection_count, input_mode->getName().c_str(),
                         process_ms, total_fps, last_wait_key_delay,
                         chrono::duration<double, milli>(chrono::steady_clock::now() - frame_timestamp).count());
         putText(display, info, Point(10, 30), FONT_HERSHEY_SIMPLEX, 0.6, Scalar(0, 255, 0), 2);

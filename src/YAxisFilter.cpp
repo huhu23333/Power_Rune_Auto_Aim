@@ -29,17 +29,9 @@ cv::Mat YAxisFilter::quaternionToMat(const Eigen::Quaternionf& q)
 YAxisFilter::YAxisFilter(float alpha_slow, float alpha_fast, float alpha_pos, float alpha_omega)
     : alpha_slow_(alpha_slow), alpha_fast_(alpha_fast), alpha_pos_(alpha_pos), alpha_omega_(alpha_omega)
 {
-    // 默认初始状态为单位四元数、零位置和零角速度，用户需调用 initialize() 设定真实初值
+    // 默认初始状态为单位四元数、零位置和零角速度，首次 update 时自动初始化
     q_est_ = Eigen::Quaternionf::Identity();
     p_est_ = cv::Vec3f(0.0f, 0.0f, 0.0f);
-    omega_est_ = 0.0f;
-}
-
-// 初始化
-void YAxisFilter::initialize(const cv::Vec3f& init_pos, const cv::Mat& init_rot)
-{
-    p_est_ = init_pos;
-    q_est_ = matToQuaternion(init_rot);
     omega_est_ = 0.0f;
 }
 
@@ -149,10 +141,18 @@ std::pair<Eigen::Quaternionf, int> YAxisFilter::specialPrediction(
     return {best_q, best_a};
 }
 
-// 核心更新（带角速度预测-校正与五边形对称跳变检测）
-YAxisFilter::UpdateInfos YAxisFilter::update(const cv::Vec3f& obs_pos, const cv::Mat& obs_rot, float dt)
+// 核心更新（带角速度预测-校正与五边形对称跳变检测，自动初始化）
+void YAxisFilter::update(const cv::Vec3f& obs_pos, const cv::Mat& obs_rot, float dt)
 {
-    UpdateInfos infos;
+    // 自动初始化
+    if (!inited_) {
+        p_est_ = obs_pos;
+        q_est_ = matToQuaternion(obs_rot);
+        omega_est_ = 0.0f;
+        inited_ = true;
+        return;
+    }
+
     // 保存上一帧的姿态作为 R1（在执行任何修改之前）
     Eigen::Quaternionf q_R1 = q_est_;
     Eigen::Matrix3f R1 = q_R1.toRotationMatrix();
@@ -210,8 +210,9 @@ YAxisFilter::UpdateInfos YAxisFilter::update(const cv::Vec3f& obs_pos, const cv:
             // 特殊预测：尝试 ±2π/5 偏移，选择最接近 R3 的候选
             auto [q_candidate, a] = specialPrediction(q_R1, q_R3, omega_est_, dt);
             q_est_ = q_candidate;
-            infos.jumped = true;
-            infos.jump_a = a;
+            // 更新跳变累计信息
+            flip_ = !flip_;
+            jump_a_ += a;
         } else {
             // 正常预测
             Eigen::Matrix3f R_est = q_est_.toRotationMatrix();
@@ -267,8 +268,6 @@ YAxisFilter::UpdateInfos YAxisFilter::update(const cv::Vec3f& obs_pos, const cv:
 
     // 10. 更新位置（慢增益）
     p_est_ += alpha_pos_ * (obs_pos - p_est_);
-
-    return infos;
 }
 
 // 获取滤波后的位置
@@ -287,6 +286,18 @@ cv::Mat YAxisFilter::getRotation() const
 float YAxisFilter::getAngularVelocity() const
 {
     return omega_est_;
+}
+
+// 获取跳变累计计数 a
+int YAxisFilter::getJumpA() const
+{
+    return jump_a_;
+}
+
+// 获取当前 flip 状态
+bool YAxisFilter::getFlip() const
+{
+    return flip_;
 }
 
 // 前向预测：基于当前滤波姿态和角速度，预测 delta_t 秒后的旋转矩阵

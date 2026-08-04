@@ -142,3 +142,26 @@ cv::Vec3f CoordinateTransform::worldToCam_euler(cv::Vec3f euler_world) const {
     cv::Mat camRotationResult = camRotationMatrixInv * objectRotationMatrix;
     return rotationMatrixToEuler(camRotationResult);
 }
+
+// ==================== 多步连续转换打包 ====================
+
+cv::Vec3f CoordinateTransform::pnpTvecToCamPosi(cv::Mat tvec) {
+    cv::Vec3f posi_pnp = pnpTvecToPosi(tvec);
+    return pnpToCam_posi(posi_pnp);
+}
+
+cv::Vec3f CoordinateTransform::pnpTvecToWorldPosi(cv::Mat tvec) const {
+    cv::Vec3f posi_pnp = pnpTvecToPosi(tvec);
+    cv::Vec3f posi_cam = pnpToCam_posi(posi_pnp);
+    return camToWorld_posi(posi_cam);
+}
+
+cv::Vec3f CoordinateTransform::pnpRvecToWorldEuler(cv::Mat rvec) const {
+    cv::Vec3f euler_cam = pnpRvecToEuler(rvec);
+    return camToWorld_euler(euler_cam);
+}
+
+cv::Vec3f CoordinateTransform::worldToPnp_posi(cv::Vec3f posi_world) const {
+    cv::Vec3f posi_cam = worldToCam_posi(posi_world);
+    return camToPnp_posi(posi_cam);
+}

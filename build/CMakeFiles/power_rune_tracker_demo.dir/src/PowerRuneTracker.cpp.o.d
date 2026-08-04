@@ -2,7 +2,7 @@ CMakeFiles/power_rune_tracker_demo.dir/src/PowerRuneTracker.cpp.o: \
  /home/huhu233/rm2027/Power_Rune_Auto_Aim/src/PowerRuneTracker.cpp \
  /usr/include/stdc-predef.h \
  /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/PowerRuneTracker.h \
- /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/PowerRunePoseSolver.h \
+ /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/YoloPoseInfer.h \
  /usr/include/opencv4/opencv2/opencv.hpp \
  /usr/include/opencv4/opencv2/opencv_modules.hpp \
  /usr/include/opencv4/opencv2/core.hpp \
@@ -356,7 +356,6 @@ CMakeFiles/power_rune_tracker_demo.dir/src/PowerRuneTracker.cpp.o: \
  /usr/include/opencv4/opencv2/video.hpp \
  /usr/include/opencv4/opencv2/video/tracking.hpp \
  /usr/include/opencv4/opencv2/video/background_segm.hpp \
- /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/YoloPoseInfer.h \
  /usr/include/openvino/openvino.hpp /usr/include/openvino/core/core.hpp \
  /usr/include/openvino/core/attribute_adapter.hpp \
  /usr/include/openvino/core/any.hpp /usr/include/c++/11/typeindex \
@@ -442,6 +441,7 @@ CMakeFiles/power_rune_tracker_demo.dir/src/PowerRuneTracker.cpp.o: \
  /usr/include/openvino/runtime/properties.hpp \
  /usr/include/openvino/runtime/remote_context.hpp \
  /usr/include/openvino/runtime/remote_tensor.hpp \
+ /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/PowerRunePoseSolver.h \
  /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/CoordinateTransform.h \
  /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/YAxisFilter.h \
  /usr/include/eigen3/Eigen/Geometry /usr/include/eigen3/Eigen/Core \
@@ -612,4 +612,5 @@ CMakeFiles/power_rune_tracker_demo.dir/src/PowerRuneTracker.cpp.o: \
  /usr/include/eigen3/Eigen/src/Geometry/ParametrizedLine.h \
  /usr/include/eigen3/Eigen/src/Geometry/AlignedBox.h \
  /usr/include/eigen3/Eigen/src/Geometry/Umeyama.h \
- /usr/include/eigen3/Eigen/src/Geometry/arch/Geometry_SIMD.h
+ /usr/include/eigen3/Eigen/src/Geometry/arch/Geometry_SIMD.h \
+ /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/PowerRuneVisualizer.h

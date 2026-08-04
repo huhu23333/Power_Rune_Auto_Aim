@@ -26,13 +26,19 @@ public:
     cv::Vec3f getCamOrientation() const;
     cv::Vec3f getCamPosition() const;
 
-    // 坐标系转换
+    // 坐标系转换 (单步)
     static cv::Vec3f pnpToCam_posi(cv::Vec3f posi_pnp);
     static cv::Vec3f camToPnp_posi(cv::Vec3f posi_cam);
     cv::Vec3f camToWorld_posi(cv::Vec3f posi_cam) const;
     cv::Vec3f worldToCam_posi(cv::Vec3f posi_world) const;
     cv::Vec3f camToWorld_euler(cv::Vec3f euler_cam) const;
     cv::Vec3f worldToCam_euler(cv::Vec3f euler_world) const;
+
+    // 多步连续转换打包
+    static cv::Vec3f pnpTvecToCamPosi(cv::Mat tvec);
+    cv::Vec3f pnpTvecToWorldPosi(cv::Mat tvec) const;
+    cv::Vec3f pnpRvecToWorldEuler(cv::Mat rvec) const;
+    cv::Vec3f worldToPnp_posi(cv::Vec3f posi_world) const;
 
 private:
     float camera_yaw;

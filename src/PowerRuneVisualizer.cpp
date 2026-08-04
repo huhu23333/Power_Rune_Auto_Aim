@@ -147,8 +147,7 @@ void PowerRuneVisualizer::drawPoseAxes(
 {
     // 将世界坐标点投影到图像平面的辅助函数
     auto worldToImage = [&](const cv::Vec3f& p_world) -> cv::Point2f {
-        cv::Vec3f p_cam = coordinate_transform.worldToCam_posi(p_world);
-        cv::Vec3f p_pnp = coordinate_transform.camToPnp_posi(p_cam);
+        cv::Vec3f p_pnp = coordinate_transform.worldToPnp_posi(p_world);
         vector<cv::Point2f> proj = pose_solver.projectPoints({
             cv::Point3f(p_pnp[0], p_pnp[1], p_pnp[2])
         });

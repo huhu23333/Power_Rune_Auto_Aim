@@ -1,74 +1,73 @@
 #include "PowerRuneTracker.h"
-#include <iostream>
 
-using namespace cv;
-using namespace std;
-
-// ==================== 构造函数 ====================
-PowerRuneTracker::PowerRuneTracker(const CameraIntrinsics& intrinsics)
-    : intrinsics_(intrinsics)
-    , distortion_{0.0f, 0.0f, 0.0f, 0.0f, 0.0f}
-    , pose_solver_(intrinsics_, distortion_)
+PowerRuneTracker::PowerRuneTracker(YoloPoseInfer& infer,
+                                   const CameraIntrinsics& intrinsics,
+                                   const DistortionCoefficients& distortion,
+                                   float conf_threshold)
+    : infer_(infer)
+    , conf_threshold_(conf_threshold)
+    , pose_solver_(intrinsics, distortion)
     , coordinate_transform_()
     , y_axis_filter_()
-    , y_axis_filter_inited_(false)
-    , y_axis_filter_last_time_()
-    , update_infos_static_{}
-{
-}
+    , visualizer_()
+    , first_frame_(true)
+{}
 
-// ==================== process ====================
-TrackerResult PowerRuneTracker::process(
-    const vector<PoseDetection>& detections,
-    const chrono::steady_clock::time_point time)
+PowerRuneTracker::ProcessResult
+PowerRuneTracker::process(const cv::Mat& frame,
+                          const std::chrono::steady_clock::time_point& frame_timestamp)
 {
-    TrackerResult result;
+    ProcessResult result;
 
-    // 动态设置参数（占位符）
+    // 动态设置相机位姿（占位符）
     coordinate_transform_.updateCamOrientation(0.0f, 0.0f, 0.0f);
     coordinate_transform_.updateCamPosition(0.0f, 0.0f, 0.0f);
 
-    try {
-        CombinedPoseResult combined_pose = pose_solver_.estimateCombinedPose(detections);
-        if (combined_pose.valid()) {
-            cv::Vec3f pr_pnp_posi = coordinate_transform_.pnpTvecToPosi(combined_pose.tvec);
-            cv::Vec3f pr_cam_posi = coordinate_transform_.pnpToCam_posi(pr_pnp_posi);
-            cv::Vec3f pr_world_posi = coordinate_transform_.camToWorld_posi(pr_cam_posi);
+    // 推理
+    std::vector<PoseDetection> detections = infer_.infer(frame, conf_threshold_);
 
-            cv::Vec3f pr_cam_euler = coordinate_transform_.pnpRvecToEuler(combined_pose.rvec);
-            cv::Vec3f pr_world_euler = coordinate_transform_.camToWorld_euler(pr_cam_euler);
+    // 打包可视化数据
+    VisualizationData vis_data;
+    vis_data.detections = detections;
 
-            cv::Mat pr_world_rot_mat = coordinate_transform_.eulerToRotationMatrix(pr_world_euler);
+    // 数据处理: 位姿解算 + 坐标转换 + 滤波 + 预测
+    CombinedPoseResult combined_pose = pose_solver_.estimateCombinedPose(detections);
+    if (combined_pose.valid()) {
+        // 多步连续转换: tvec → 世界位置
+        cv::Vec3f pr_world_posi = coordinate_transform_.pnpTvecToWorldPosi(combined_pose.tvec);
+        // 多步连续转换: rvec → 世界欧拉角
+        cv::Vec3f pr_world_euler = coordinate_transform_.pnpRvecToWorldEuler(combined_pose.rvec);
+        cv::Mat pr_world_rot_mat = CoordinateTransform::eulerToRotationMatrix(pr_world_euler);
 
-            // 更新滤波器
-            auto now = time;
-            if (!y_axis_filter_inited_) {
-                y_axis_filter_.initialize(pr_world_posi, pr_world_rot_mat);
-                y_axis_filter_inited_ = true;
-                y_axis_filter_last_time_ = now;
-            } else {
-                float dt = chrono::duration<float>(now - y_axis_filter_last_time_).count();
-                y_axis_filter_last_time_ = now;
-                auto update_infos = y_axis_filter_.update(pr_world_posi, pr_world_rot_mat, dt);
-                if (update_infos.jumped) {
-                    update_infos_static_.flip = !update_infos_static_.flip;
-                    update_infos_static_.a += update_infos.jump_a;
-                }
-            }
-
-            // 组装结果
-            result.valid            = true;
-            result.world_pos        = pr_world_posi;
-            result.world_euler      = pr_world_euler;
-            result.world_rot_mat    = pr_world_rot_mat;
-            result.filtered_pos     = y_axis_filter_.getPosition();
-            result.filtered_R       = y_axis_filter_.getRotation();
-            result.predicted_R      = y_axis_filter_.predictRotation(0.3f);
-            result.filtered_omega   = y_axis_filter_.getAngularVelocity();
-            result.jump_a           = update_infos_static_.a;
-            result.flip             = update_infos_static_.flip;
+        // Y轴滤波 (自动初始化 + 更新)
+        float dt = 0.0f;
+        if (!first_frame_) {
+            dt = std::chrono::duration<float>(frame_timestamp - last_frame_timestamp_).count();
         }
-    } catch (const exception&) {}
+        last_frame_timestamp_ = frame_timestamp;
+        first_frame_ = false;
+        y_axis_filter_.update(pr_world_posi, pr_world_rot_mat, dt);
 
+        // 填充可视化数据
+        vis_data.world_pos       = pr_world_posi;
+        vis_data.world_euler     = pr_world_euler;
+        vis_data.filtered_omega  = y_axis_filter_.getAngularVelocity();
+        vis_data.jump_a          = y_axis_filter_.getJumpA();
+        vis_data.flip            = y_axis_filter_.getFlip();
+        vis_data.filtered_pos    = y_axis_filter_.getPosition();
+        vis_data.filtered_R      = y_axis_filter_.getRotation();
+        vis_data.predicted_R     = y_axis_filter_.predictRotation(0.3f);
+        vis_data.raw_world_pos      = pr_world_posi;
+        vis_data.raw_world_rot_mat  = pr_world_rot_mat;
+    }
+
+    // 可视化绘制
+    cv::Mat display = frame.clone();
+    visualizer_.render(display, vis_data,
+                       coordinate_transform_,
+                       pose_solver_);
+
+    result.display = display;
+    result.detection_count = detections.size();
     return result;
 }

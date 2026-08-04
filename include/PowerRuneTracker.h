@@ -1,90 +1,65 @@
 #ifndef POWER_RUNE_TRACKER_H
 #define POWER_RUNE_TRACKER_H
 
+#include "YoloPoseInfer.h"
 #include "PowerRunePoseSolver.h"
 #include "CoordinateTransform.h"
 #include "YAxisFilter.h"
-#include "YoloPoseInfer.h"
+#include "PowerRuneVisualizer.h"
 
 #include <opencv2/opencv.hpp>
 #include <chrono>
-#include <vector>
 
 /**
- * @brief 追踪器数据处理结果
+ * @brief 能量机关追踪流水线
  *
- * 由 PowerRuneTracker::process 返回，包含所有需要可视化的数据。
- * main.cpp 可将其转换为 VisualizationData 传递给 PowerRuneVisualizer。
- */
-struct TrackerResult {
-    bool valid = false;
-
-    // 原始解算结果 (世界坐标系)
-    cv::Vec3f world_pos   = cv::Vec3f(0, 0, 0);
-    cv::Vec3f world_euler = cv::Vec3f(0, 0, 0);
-    cv::Mat   world_rot_mat;
-
-    // 滤波后位姿
-    cv::Vec3f filtered_pos;
-    cv::Mat   filtered_R;
-
-    // 预测位姿
-    cv::Mat predicted_R;
-
-    // 角速度与跳变信息
-    float filtered_omega = 0.0f;
-    int   jump_a         = 0;
-    bool  flip           = false;
-};
-
-/**
- * @brief 封装能量机关位姿追踪的纯数据处理流程
+ * 将 process_start 到 process_end 之间的全部处理流程封装为单一类：
+ *   设置相机位姿 → 推理 → 位姿解算 → 坐标转换 → Y轴滤波 → 预测 → 可视化渲染
  *
- * 包括位姿解算、坐标系转换、Y轴滤波等。
- * 所有可视化绘制逻辑已分离到 PowerRuneVisualizer 中。
+ * 内部拥有并初始化所有数据处理组件（PowerRunePoseSolver、CoordinateTransform、
+ * YAxisFilter、PowerRuneVisualizer），外部只需传入 YoloPoseInfer 推理器。
+ *
+ * 所有时间点均来自外部传入的 frame_timestamp，内部不调用 chrono::steady_clock::now()。
  */
 class PowerRuneTracker {
 public:
-    /**
-     * @brief 构造函数
-     * @param intrinsics 相机内参
-     */
-    explicit PowerRuneTracker(const CameraIntrinsics& intrinsics);
+    struct ProcessResult {
+        cv::Mat display;
+        size_t detection_count = 0;
+    };
 
     /**
-     * @brief 处理检测结果，进行位姿解算/坐标变换/滤波/预测
-     * @param detections  YOLO 检测结果
-     * @param time        当前时间点
-     * @return TrackerResult 包含所有计算结果
+     * @param infer            YOLO推理器（外部传入，生命周期由调用者管理）
+     * @param intrinsics       相机内参，用于构造 PowerRunePoseSolver
+     * @param distortion       畸变系数，用于构造 PowerRunePoseSolver
+     * @param conf_threshold   推理置信度阈值
      */
-    TrackerResult process(
-        const std::vector<PoseDetection>& detections,
-        std::chrono::steady_clock::time_point time);
+    PowerRuneTracker(YoloPoseInfer& infer,
+                     const CameraIntrinsics& intrinsics,
+                     const DistortionCoefficients& distortion,
+                     float conf_threshold = 0.5f);
 
     /**
-     * @brief 获取坐标转换器引用 (供外部可视化使用)
+     * @brief 处理单帧图像
+     * @param frame            输入图像
+     * @param frame_timestamp  该帧的时间戳（来自输入源）
+     * @return ProcessResult   包含绘制后的显示图像和检测数量
      */
-    const CoordinateTransform& getCoordinateTransform() const { return coordinate_transform_; }
-
-    /**
-     * @brief 获取位姿解算器引用 (供外部可视化使用)
-     */
-    const PowerRunePoseSolver& getPoseSolver() const { return pose_solver_; }
+    ProcessResult process(const cv::Mat& frame,
+                          const std::chrono::steady_clock::time_point& frame_timestamp);
 
 private:
-    CameraIntrinsics intrinsics_;
-    DistortionCoefficients distortion_;
+    YoloPoseInfer& infer_;
+    float conf_threshold_;
+
+    // 内部拥有的数据处理组件
     PowerRunePoseSolver pose_solver_;
     CoordinateTransform coordinate_transform_;
     YAxisFilter y_axis_filter_;
-    bool y_axis_filter_inited_;
-    std::chrono::steady_clock::time_point y_axis_filter_last_time_;
+    PowerRuneVisualizer visualizer_;
 
-    struct UpdateInfosStatic {
-        bool flip = false;
-        int a = 0;
-    };
-    UpdateInfosStatic update_infos_static_;
+    std::chrono::steady_clock::time_point last_frame_timestamp_;
+    bool first_frame_ = true;
 };
 
 #endif // POWER_RUNE_TRACKER_H
