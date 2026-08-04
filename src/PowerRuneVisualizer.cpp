@@ -41,7 +41,7 @@ void PowerRuneVisualizer::render(Mat& image,
                                   const CoordinateTransform& coordinate_transform,
                                   const PowerRunePoseSolver& pose_solver) const {
     // 1. 绘制检测框
-    drawDetections(image, data.detections);
+    // drawDetections(image, data.detections);
 
     // 2. 绘制世界坐标和欧拉角文字
     string label = format("%.3f   %.3f   %.3f", data.world_pos[0], data.world_pos[1], data.world_pos[2]);
@@ -86,17 +86,17 @@ void PowerRuneVisualizer::render(Mat& image,
     }
 
     // 6. 绘制滤波前的原始位姿：灰色五边形 + RGB 三轴(细线)
-    if (!data.raw_world_rot_mat.empty()) {
-        drawPoseAxes(
-            image, data.raw_world_pos, data.raw_world_rot_mat,
-            COLOR_GRAY, 2,                               // 灰色五边形, 线宽2
-            {Scalar(255, 0, 0),
-                Scalar(0, 255, 0),
-                Scalar(0, 0, 255)}, 2,                      // RGB 三轴, 线宽2
-            COLOR_GRAY, 5,                                // 灰色中心点, 半径5
-            coordinate_transform, pose_solver
-        );
-    }
+    // if (!data.raw_world_rot_mat.empty()) {
+    //     drawPoseAxes(
+    //         image, data.raw_world_pos, data.raw_world_rot_mat,
+    //         COLOR_GRAY, 2,                               // 灰色五边形, 线宽2
+    //         {Scalar(255, 0, 0),
+    //             Scalar(0, 255, 0),
+    //             Scalar(0, 0, 255)}, 2,                      // RGB 三轴, 线宽2
+    //         COLOR_GRAY, 5,                                // 灰色中心点, 半径5
+    //         coordinate_transform, pose_solver
+    //     );
+    // }
 }
 
 // ==================== drawDetections ====================

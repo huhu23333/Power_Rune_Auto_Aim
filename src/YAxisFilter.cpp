@@ -29,10 +29,7 @@ cv::Mat YAxisFilter::quaternionToMat(const Eigen::Quaternionf& q)
 YAxisFilter::YAxisFilter(float alpha_slow, float alpha_fast, float alpha_pos, float alpha_omega)
     : alpha_slow_(alpha_slow), alpha_fast_(alpha_fast), alpha_pos_(alpha_pos), alpha_omega_(alpha_omega)
 {
-    // 默认初始状态为单位四元数、零位置和零角速度，首次 update 时自动初始化
-    q_est_ = Eigen::Quaternionf::Identity();
-    p_est_ = cv::Vec3f(0.0f, 0.0f, 0.0f);
-    omega_est_ = 0.0f;
+    resetState();
 }
 
 // 计算旋转矩阵到轴角的辅助函数
@@ -142,7 +139,9 @@ std::pair<Eigen::Quaternionf, int> YAxisFilter::specialPrediction(
 }
 
 // 核心更新（带角速度预测-校正与五边形对称跳变检测，自动初始化）
-void YAxisFilter::update(const cv::Vec3f& obs_pos, const cv::Mat& obs_rot, float dt)
+void YAxisFilter::update(const cv::Vec3f& obs_pos, const cv::Mat& obs_rot,
+                         const std::chrono::steady_clock::time_point& frame_timestamp,
+                         bool update_omega)
 {
     // 自动初始化
     if (!inited_) {
@@ -150,8 +149,13 @@ void YAxisFilter::update(const cv::Vec3f& obs_pos, const cv::Mat& obs_rot, float
         q_est_ = matToQuaternion(obs_rot);
         omega_est_ = 0.0f;
         inited_ = true;
+        last_timestamp_ = frame_timestamp;
         return;
     }
+
+    // 内部计算 dt
+    float dt = std::chrono::duration<float>(frame_timestamp - last_timestamp_).count();
+    last_timestamp_ = frame_timestamp;
 
     // 保存上一帧的姿态作为 R1（在执行任何修改之前）
     Eigen::Quaternionf q_R1 = q_est_;
@@ -160,7 +164,7 @@ void YAxisFilter::update(const cv::Vec3f& obs_pos, const cv::Mat& obs_rot, float
     // 提前将观测转为四元数
     Eigen::Quaternionf q_meas = matToQuaternion(obs_rot);
 
-    if (dt > 1e-6f) {
+    if ((dt > 1e-6f) && update_omega) {
         // ====== 在临时副本上计算 R2（正常预测）和 R3（完整更新后姿态） ======
         Eigen::Quaternionf q_temp = q_est_;
         float omega_temp = omega_est_;
@@ -245,7 +249,7 @@ void YAxisFilter::update(const cv::Vec3f& obs_pos, const cv::Mat& obs_rot, float
     Eigen::Vector3f dtheta_tilt = dtheta - dtheta_spin;      // 垂直分量
 
     // 6. 角速度校正：spin_scalar 是预测后剩余的角误差，spin_scalar/dt 即角速度误差
-    if (dt > 1e-6f) {
+    if (update_omega && dt > 1e-6f) {
         omega_est_ += alpha_omega_ * spin_scalar / dt;
     }
 
@@ -268,6 +272,27 @@ void YAxisFilter::update(const cv::Vec3f& obs_pos, const cv::Mat& obs_rot, float
 
     // 10. 更新位置（慢增益）
     p_est_ += alpha_pos_ * (obs_pos - p_est_);
+}
+
+// 将内部状态重置为初始值（由构造函数和 reset() 共用）
+void YAxisFilter::resetState()
+{
+    q_est_ = Eigen::Quaternionf::Identity();
+    p_est_ = cv::Vec3f(0.0f, 0.0f, 0.0f);
+    omega_est_ = 0.0f;
+    flip_ = false;
+    jump_a_ = 0;
+    inited_ = false;
+}
+
+// 重置滤波器，使其回到刚构造完、未调用 update 的初始状态
+// 若已经处于重置状态（从未初始化或已 reset），则自动跳过，避免重复重置
+void YAxisFilter::reset()
+{
+    if (!inited_) {
+        return;  // 已经处于重置状态，跳过
+    }
+    resetState();
 }
 
 // 获取滤波后的位置

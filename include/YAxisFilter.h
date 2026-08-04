@@ -4,6 +4,7 @@
 #include <opencv2/core.hpp>
 #include <Eigen/Geometry>
 #include <utility>
+#include <chrono>
 
 /**
  * @brief 针对"绕物体自身 Y 轴快速旋转，位置及轴倾斜缓慢变化"的专用滤波器。
@@ -37,12 +38,14 @@ public:
 
     /**
      * @brief 核心更新函数，自动检测首次调用并初始化。
-     *        输入观测值和时间步长，更新内部状态。
-     * @param obs_pos  观测到的位置
-     * @param obs_rot  观测到的姿态旋转矩阵（3x3 float）
-     * @param dt       距离上一帧的时间间隔（秒），用于角速度积分预测
+     *        输入观测值和时间戳，内部自动计算时间步长 dt。
+     * @param obs_pos           观测到的位置
+     * @param obs_rot           观测到的姿态旋转矩阵（3x3 float）
+     * @param frame_timestamp   当前帧的时间戳，内部用于计算 dt
      */
-    void update(const cv::Vec3f& obs_pos, const cv::Mat& obs_rot, float dt);
+    void update(const cv::Vec3f& obs_pos, const cv::Mat& obs_rot,
+                const std::chrono::steady_clock::time_point& frame_timestamp,
+                bool update_omega = true);
 
     /**
      * @brief 获取当前滤波后的位置
@@ -76,6 +79,12 @@ public:
      */
     cv::Mat predictRotation(float delta_t) const;
 
+    /**
+     * @brief 重置滤波器，使其回到刚构造完、未调用 update 的初始状态。
+     *        若已经处于重置状态（从未初始化或已 reset），则自动跳过，避免重复重置。
+     */
+    void reset();
+
 private:
     // 辅助转换函数
     static Eigen::Quaternionf matToQuaternion(const cv::Mat& R);
@@ -105,6 +114,9 @@ private:
         const Eigen::Quaternionf& q_R3,
         float omega, float dt);
 
+    // 时间追踪（用于内部计算 dt）
+    std::chrono::steady_clock::time_point last_timestamp_;
+
     // 初始化状态
     bool inited_ = false;
 
@@ -116,6 +128,9 @@ private:
     // 跳变累计信息
     bool flip_ = false;
     int  jump_a_ = 0;
+
+    // 将状态重置为初始值（由构造函数和 reset() 共用）
+    void resetState();
 
     // 增益参数
     float alpha_slow_;

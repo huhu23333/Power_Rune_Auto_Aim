@@ -19,6 +19,13 @@ PowerRuneTracker::process(const cv::Mat& frame,
 {
     ProcessResult result;
 
+    float dt = 0.0f;
+    if (!first_frame_) {
+        dt = std::chrono::duration<float>(frame_timestamp - last_frame_timestamp_).count();
+    }
+    last_frame_timestamp_ = frame_timestamp;
+    first_frame_ = false;
+
     // 动态设置相机位姿（占位符）
     coordinate_transform_.updateCamOrientation(0.0f, 0.0f, 0.0f);
     coordinate_transform_.updateCamPosition(0.0f, 0.0f, 0.0f);
@@ -39,27 +46,31 @@ PowerRuneTracker::process(const cv::Mat& frame,
         cv::Vec3f pr_world_euler = coordinate_transform_.pnpRvecToWorldEuler(combined_pose.rvec);
         cv::Mat pr_world_rot_mat = CoordinateTransform::eulerToRotationMatrix(pr_world_euler);
 
-        // Y轴滤波 (自动初始化 + 更新)
-        float dt = 0.0f;
-        if (!first_frame_) {
-            dt = std::chrono::duration<float>(frame_timestamp - last_frame_timestamp_).count();
+        // Y轴滤波 (自动初始化 + 更新，dt 在 filter 内部自动计算)
+        if (std::chrono::duration<float>(frame_timestamp - last_valid_timestamp_).count() < 0.1f) {
+            y_axis_filter_.update(pr_world_posi, pr_world_rot_mat, frame_timestamp, true);
+        } else {
+            y_axis_filter_.update(pr_world_posi, pr_world_rot_mat, frame_timestamp, false);
         }
-        last_frame_timestamp_ = frame_timestamp;
-        first_frame_ = false;
-        y_axis_filter_.update(pr_world_posi, pr_world_rot_mat, dt);
+        last_valid_timestamp_ = frame_timestamp;
 
         // 填充可视化数据
         vis_data.world_pos       = pr_world_posi;
         vis_data.world_euler     = pr_world_euler;
+        vis_data.raw_world_pos      = pr_world_posi;
+        vis_data.raw_world_rot_mat  = pr_world_rot_mat;
         vis_data.filtered_omega  = y_axis_filter_.getAngularVelocity();
         vis_data.jump_a          = y_axis_filter_.getJumpA();
         vis_data.flip            = y_axis_filter_.getFlip();
         vis_data.filtered_pos    = y_axis_filter_.getPosition();
         vis_data.filtered_R      = y_axis_filter_.getRotation();
         vis_data.predicted_R     = y_axis_filter_.predictRotation(0.3f);
-        vis_data.raw_world_pos      = pr_world_posi;
-        vis_data.raw_world_rot_mat  = pr_world_rot_mat;
+    } else {
+        if (std::chrono::duration<float>(frame_timestamp - last_valid_timestamp_).count() > 5.0f) {
+            y_axis_filter_.reset();
+        }
     }
+
 
     // 可视化绘制
     cv::Mat display = frame.clone();

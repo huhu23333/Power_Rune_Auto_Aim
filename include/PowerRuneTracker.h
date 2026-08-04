@@ -51,6 +51,7 @@ public:
 private:
     YoloPoseInfer& infer_;
     float conf_threshold_;
+    std::chrono::steady_clock::time_point last_valid_timestamp_;
 
     // 内部拥有的数据处理组件
     PowerRunePoseSolver pose_solver_;
