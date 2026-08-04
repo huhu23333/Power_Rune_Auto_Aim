@@ -7,6 +7,8 @@ file(REMOVE_RECURSE
   "CMakeFiles/power_rune_tracker_demo.dir/src/PowerRunePoseSolver.cpp.o.d"
   "CMakeFiles/power_rune_tracker_demo.dir/src/PowerRuneTracker.cpp.o"
   "CMakeFiles/power_rune_tracker_demo.dir/src/PowerRuneTracker.cpp.o.d"
+  "CMakeFiles/power_rune_tracker_demo.dir/src/PowerRuneVisualizer.cpp.o"
+  "CMakeFiles/power_rune_tracker_demo.dir/src/PowerRuneVisualizer.cpp.o.d"
   "CMakeFiles/power_rune_tracker_demo.dir/src/VideoInputMode.cpp.o"
   "CMakeFiles/power_rune_tracker_demo.dir/src/VideoInputMode.cpp.o.d"
   "CMakeFiles/power_rune_tracker_demo.dir/src/YAxisFilter.cpp.o"

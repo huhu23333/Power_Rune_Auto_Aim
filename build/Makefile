@@ -225,6 +225,30 @@ src/PowerRuneTracker.cpp.s:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/power_rune_tracker_demo.dir/build.make CMakeFiles/power_rune_tracker_demo.dir/src/PowerRuneTracker.cpp.s
 .PHONY : src/PowerRuneTracker.cpp.s
 
+src/PowerRuneVisualizer.o: src/PowerRuneVisualizer.cpp.o
+.PHONY : src/PowerRuneVisualizer.o
+
+# target to build an object file
+src/PowerRuneVisualizer.cpp.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/power_rune_tracker_demo.dir/build.make CMakeFiles/power_rune_tracker_demo.dir/src/PowerRuneVisualizer.cpp.o
+.PHONY : src/PowerRuneVisualizer.cpp.o
+
+src/PowerRuneVisualizer.i: src/PowerRuneVisualizer.cpp.i
+.PHONY : src/PowerRuneVisualizer.i
+
+# target to preprocess a source file
+src/PowerRuneVisualizer.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/power_rune_tracker_demo.dir/build.make CMakeFiles/power_rune_tracker_demo.dir/src/PowerRuneVisualizer.cpp.i
+.PHONY : src/PowerRuneVisualizer.cpp.i
+
+src/PowerRuneVisualizer.s: src/PowerRuneVisualizer.cpp.s
+.PHONY : src/PowerRuneVisualizer.s
+
+# target to generate assembly for a file
+src/PowerRuneVisualizer.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/power_rune_tracker_demo.dir/build.make CMakeFiles/power_rune_tracker_demo.dir/src/PowerRuneVisualizer.cpp.s
+.PHONY : src/PowerRuneVisualizer.cpp.s
+
 src/VideoInputMode.o: src/VideoInputMode.cpp.o
 .PHONY : src/VideoInputMode.o
 
@@ -342,6 +366,9 @@ help:
 	@echo "... src/PowerRuneTracker.o"
 	@echo "... src/PowerRuneTracker.i"
 	@echo "... src/PowerRuneTracker.s"
+	@echo "... src/PowerRuneVisualizer.o"
+	@echo "... src/PowerRuneVisualizer.i"
+	@echo "... src/PowerRuneVisualizer.s"
 	@echo "... src/VideoInputMode.o"
 	@echo "... src/VideoInputMode.i"
 	@echo "... src/VideoInputMode.s"

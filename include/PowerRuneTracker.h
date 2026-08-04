@@ -8,33 +8,43 @@
 
 #include <opencv2/opencv.hpp>
 #include <chrono>
-#include <array>
 #include <vector>
-#include <string>
 
 /**
- * @brief 封装能量机关位姿追踪的完整处理流程
+ * @brief 追踪器数据处理结果
  *
- * 包括位姿解算、坐标系转换、Y轴滤波、可视化绘制等功能。
- * 将 process 函数及其依赖的辅助函数、全局变量封装为类。
+ * 由 PowerRuneTracker::process 返回，包含所有需要可视化的数据。
+ * main.cpp 可将其转换为 VisualizationData 传递给 PowerRuneVisualizer。
+ */
+struct TrackerResult {
+    bool valid = false;
+
+    // 原始解算结果 (世界坐标系)
+    cv::Vec3f world_pos   = cv::Vec3f(0, 0, 0);
+    cv::Vec3f world_euler = cv::Vec3f(0, 0, 0);
+    cv::Mat   world_rot_mat;
+
+    // 滤波后位姿
+    cv::Vec3f filtered_pos;
+    cv::Mat   filtered_R;
+
+    // 预测位姿
+    cv::Mat predicted_R;
+
+    // 角速度与跳变信息
+    float filtered_omega = 0.0f;
+    int   jump_a         = 0;
+    bool  flip           = false;
+};
+
+/**
+ * @brief 封装能量机关位姿追踪的纯数据处理流程
+ *
+ * 包括位姿解算、坐标系转换、Y轴滤波等。
+ * 所有可视化绘制逻辑已分离到 PowerRuneVisualizer 中。
  */
 class PowerRuneTracker {
 public:
-    // ==================== 类别名称 ====================
-    static constexpr const char* CLASS_NAMES[] = {
-        "R_red", "target_red", "arrow_red", "small_activating_red",
-        "R_blue", "target_blue", "arrow_blue", "small_activating_blue"
-    };
-
-    // ==================== 颜色常量 ====================
-    static const cv::Scalar COLOR_WHITE;
-    static const cv::Scalar COLOR_BLACK;
-    static const cv::Scalar COLOR_GRAY;
-
-    // 6 种高饱和颜色 (BGR)
-    static const cv::Scalar OBJECT_PALETTE[];
-    static constexpr int OBJECT_PALETTE_SIZE = 6;
-
     /**
      * @brief 构造函数
      * @param intrinsics 相机内参
@@ -42,51 +52,26 @@ public:
     explicit PowerRuneTracker(const CameraIntrinsics& intrinsics);
 
     /**
-     * @brief 处理检测结果, 进行位姿解算/滤波/可视化
-     * @param image       待绘制的图像
+     * @brief 处理检测结果，进行位姿解算/坐标变换/滤波/预测
      * @param detections  YOLO 检测结果
      * @param time        当前时间点
+     * @return TrackerResult 包含所有计算结果
      */
-    void process(cv::Mat& image,
-                 const std::vector<PoseDetection>& detections,
-                 std::chrono::steady_clock::time_point time);
+    TrackerResult process(
+        const std::vector<PoseDetection>& detections,
+        std::chrono::steady_clock::time_point time);
+
+    /**
+     * @brief 获取坐标转换器引用 (供外部可视化使用)
+     */
+    const CoordinateTransform& getCoordinateTransform() const { return coordinate_transform_; }
+
+    /**
+     * @brief 获取位姿解算器引用 (供外部可视化使用)
+     */
+    const PowerRunePoseSolver& getPoseSolver() const { return pose_solver_; }
 
 private:
-    // ==================== 五边形生成 ====================
-    static std::vector<cv::Point3f> generatePentagonPoints();
-
-    /**
-     * @brief 绘制检测框和关键点(独立工具函数)
-     * @param image       待绘制的图像
-     * @param detections  检测结果
-     */
-    static void drawDetections(cv::Mat& image,
-                               const std::vector<PoseDetection>& detections);
-
-    /**
-     * @brief 绘制五边形与三轴
-     * 所有顶点(五边形/三轴终点/中心点)均通过 world→cam→PnP→image 流程投影
-     * @param pentagon_color     五边形颜色, 若为纯黑则不绘制
-     * @param pentagon_thickness 五边形线宽
-     * @param axis_colors        三轴颜色数组(3个Scalar)
-     * @param axis_thickness     三轴线宽
-     * @param center_color       中心点颜色
-     * @param center_radius      中心点半径
-     */
-    static void drawPoseAxes(
-        cv::Mat& image,
-        const cv::Vec3f& world_pos,
-        const cv::Mat& world_rot_mat,
-        const cv::Scalar& pentagon_color,
-        int pentagon_thickness,
-        const std::array<cv::Scalar, 3>& axis_colors,
-        int axis_thickness,
-        const cv::Scalar& center_color,
-        int center_radius,
-        const CoordinateTransform& coordinate_transform,
-        const PowerRunePoseSolver& pose_solver);
-
-    // ==================== 成员变量 ====================
     CameraIntrinsics intrinsics_;
     DistortionCoefficients distortion_;
     PowerRunePoseSolver pose_solver_;
@@ -100,9 +85,6 @@ private:
         int a = 0;
     };
     UpdateInfosStatic update_infos_static_;
-
-    // 五边形顶点(局部坐标)
-    static const std::vector<cv::Point3f> pentagon_local_;
 };
 
 #endif // POWER_RUNE_TRACKER_H

@@ -1,5 +1,6 @@
 #include "YoloPoseInfer.h"
 #include "PowerRuneTracker.h"
+#include "PowerRuneVisualizer.h"
 #include "IInputMode.h"
 #include "InteractiveInputMode.h"
 #include "VideoInputMode.h"
@@ -61,10 +62,13 @@ int main(int argc, char** argv) {
     cout << "Device: " << device << endl;
     cout << "Confidence threshold: " << conf_threshold << endl;
 
-    // 3. 初始化追踪器
+    // 3. 初始化追踪器 (纯数据处理)
     PowerRuneTracker tracker(intrinsics);
 
-    // 4. 选择输入模式
+    // 4. 初始化可视化器 (纯绘制)
+    PowerRuneVisualizer visualizer;
+
+    // 5. 选择输入模式
     unique_ptr<IInputMode> input_mode;
     try {
         if (argc >= 2) {
@@ -81,11 +85,10 @@ int main(int argc, char** argv) {
 
     cout << "Input mode: " << input_mode->getName() << endl;
 
-    // 5. 统一主循环
+    // 6. 统一主循环
     Mat frame;
     int last_wait_key_delay = 0;
     while (true) {
-        auto time_for_wait_key = chrono::steady_clock::now();
         auto process_start = chrono::steady_clock::now();
 
         std::chrono::steady_clock::time_point frame_timestamp;
@@ -94,17 +97,43 @@ int main(int argc, char** argv) {
             std::cout << "Warning: empty frame" << std::endl;
             continue;
         }
+
+        // 推理
         vector<PoseDetection> detections = infer.infer(frame, conf_threshold);
+
+        // 数据处理: 位姿解算 + 坐标转换 + 滤波 + 预测
+        TrackerResult tracker_result = tracker.process(detections, frame_timestamp);
+
+        // 打包可视化数据
+        VisualizationData vis_data;
+        if (tracker_result.valid) {
+            vis_data.world_pos       = tracker_result.world_pos;
+            vis_data.world_euler     = tracker_result.world_euler;
+            vis_data.filtered_omega  = tracker_result.filtered_omega;
+            vis_data.jump_a          = tracker_result.jump_a;
+            vis_data.flip            = tracker_result.flip;
+            vis_data.filtered_pos    = tracker_result.filtered_pos;
+            vis_data.filtered_R      = tracker_result.filtered_R;
+            vis_data.predicted_R     = tracker_result.predicted_R;
+            vis_data.raw_world_pos      = tracker_result.world_pos;
+            vis_data.raw_world_rot_mat  = tracker_result.world_rot_mat;
+            vis_data.detections     = detections;
+        }
+
+        // 可视化绘制
         Mat display = frame.clone();
-        tracker.process(display, detections, frame_timestamp);
+        visualizer.render(display, vis_data,
+                          tracker.getCoordinateTransform(),
+                          tracker.getPoseSolver());
 
         auto process_end = chrono::steady_clock::now();
         double process_ms = chrono::duration<double, milli>(process_end - process_start).count();
         string info;
         float total_fps = process_ms > 0.0f ? 1000.0f / process_ms : 0.0f;
-        info = format("Detections: %zu | Mode: %s | Process: %.1f ms (max %.1f FPS, sleep %d ms)",
+        info = format("Detections: %zu | Mode: %s | Process: %.1f ms (max %.1f FPS, sleep %d ms, delayed %.1f ms)",
                         detections.size(), input_mode->getName().c_str(),
-                        process_ms, total_fps, last_wait_key_delay);
+                        process_ms, total_fps, last_wait_key_delay,
+                        chrono::duration<double, milli>(chrono::steady_clock::now() - frame_timestamp).count());
         putText(display, info, Point(10, 30), FONT_HERSHEY_SIMPLEX, 0.6, Scalar(0, 255, 0), 2);
 
         imshow("YOLO-pose Detection", display);
@@ -112,7 +141,8 @@ int main(int argc, char** argv) {
         int wait_key_delay = input_mode->getWaitKeyDelay();
         if (wait_key_delay) {
             wait_key_delay = std::max(wait_key_delay - 
-                static_cast<int>(std::ceil(chrono::duration<double, milli>(chrono::steady_clock::now() - time_for_wait_key).count())), 
+                static_cast<int>(std::ceil(chrono::duration<double, milli>(
+                    chrono::steady_clock::now() - frame_timestamp).count())), 
                 1);
         }
         last_wait_key_delay = wait_key_delay;
@@ -120,8 +150,6 @@ int main(int argc, char** argv) {
         if (key == 'q' || key == 'Q' || key == 27) {
             break;
         }
-        // In interactive mode, 'n' advances to next image (handled by getNextFrame returning next frame)
-        // In video mode, frames auto-advance via waitKey delay
     }
 
     cout << "\nExiting." << endl;
