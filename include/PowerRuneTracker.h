@@ -60,9 +60,6 @@ private:
     YAxisFilter y_axis_filter_;
     RollPredictor roll_predictor_;
     PowerRuneVisualizer visualizer_;
-
-    std::chrono::steady_clock::time_point last_frame_timestamp_;
-    bool first_frame_ = true;
 };
 
 #endif // POWER_RUNE_TRACKER_H

@@ -10,7 +10,6 @@ PowerRuneTracker::PowerRuneTracker(YoloPoseInfer& infer,
     , coordinate_transform_()
     , y_axis_filter_()
     , visualizer_()
-    , first_frame_(true)
 {}
 
 PowerRuneTracker::ProcessResult
@@ -18,13 +17,6 @@ PowerRuneTracker::process(const cv::Mat& frame,
                           const std::chrono::steady_clock::time_point& frame_timestamp)
 {
     ProcessResult result;
-
-    float dt = 0.0f;
-    if (!first_frame_) {
-        dt = std::chrono::duration<float>(frame_timestamp - last_frame_timestamp_).count();
-    }
-    last_frame_timestamp_ = frame_timestamp;
-    first_frame_ = false;
 
     // 动态设置相机位姿（占位符）
     coordinate_transform_.updateCamOrientation(0.0f, 0.0f, 0.0f);
