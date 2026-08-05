@@ -48,7 +48,8 @@ private:
 
     // 内部拥有的数据处理组件
     PowerRunePoseSolver pose_solver_;
-    CoordinateTransform coordinate_transform_;
+    CoordinateTransform coordinate_transform_1_;
+    CoordinateTransform coordinate_transform_2_;
     YAxisFilter y_axis_filter_;
     RollPredictor roll_predictor_;
     PowerRuneVisualizer visualizer_;

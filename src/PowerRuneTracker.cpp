@@ -15,6 +15,7 @@ static const CameraIntrinsics intrinsics{
 static const DistortionCoefficients distortion{0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
 
 
+
 PowerRuneTracker::PowerRuneTracker()
     : conf_threshold_(0.5)
     , pose_solver_(intrinsics, distortion)
@@ -49,9 +50,21 @@ PowerRuneTracker::process(const cv::Mat& frame,
 {
     ProcessResult result;
 
-    // 动态设置相机位姿（占位符）
-    coordinate_transform_.updateCamOrientation(0.0f, 0.0f, 0.0f);
-    coordinate_transform_.updateCamPosition(0.0f, 0.0f, 0.0f);
+    // 相机位姿后续会作为参数传入（占位符）
+    struct CamOrientation
+    {
+        float yaw;
+        float pitch;
+        float roll;
+    };
+    struct CamPosition
+    {
+        float x;
+        float y;
+        float z;
+    };
+    CamOrientation cam_orientation({0.0f, 0.0f, 0.0f});
+    CamPosition cam_position({0.0f, 0.0f, 0.0f});
 
     // 推理 (单帧batch推理)
     std::vector<std::vector<PoseDetection>> batch_results = infer_p_->infer({frame}, conf_threshold_);
@@ -62,12 +75,15 @@ PowerRuneTracker::process(const cv::Mat& frame,
     vis_data.detection.detections = detections;
 
     // 数据处理: 位姿解算 + 坐标转换 + 滤波 + 预测
+    // 在用到coordinate_transform_的地方动态设置相机位姿
+    coordinate_transform_1_.updateCamOrientation(cam_orientation.yaw, cam_orientation.pitch, cam_orientation.roll);
+    coordinate_transform_1_.updateCamPosition(cam_position.x, cam_position.y, cam_position.z);
     CombinedPoseResult combined_pose = pose_solver_.estimateCombinedPose(detections);
     if (combined_pose.valid()) {
         // 多步连续转换: tvec → 世界位置
-        cv::Vec3f pr_world_posi = coordinate_transform_.pnpTvecToWorldPosi(combined_pose.tvec);
+        cv::Vec3f pr_world_posi = coordinate_transform_1_.pnpTvecToWorldPosi(combined_pose.tvec);
         // 多步连续转换: rvec → 世界欧拉角
-        cv::Vec3f pr_world_euler = coordinate_transform_.pnpRvecToWorldEuler(combined_pose.rvec);
+        cv::Vec3f pr_world_euler = coordinate_transform_1_.pnpRvecToWorldEuler(combined_pose.rvec);
         cv::Mat pr_world_rot_mat = CoordinateTransform::eulerToRotationMatrix(pr_world_euler);
 
         // 填充可视化数据
@@ -131,9 +147,12 @@ PowerRuneTracker::process(const cv::Mat& frame,
 
 
     // 可视化绘制
+    // 在用到coordinate_transform_的地方动态设置相机位姿
+    coordinate_transform_2_.updateCamOrientation(cam_orientation.yaw, cam_orientation.pitch, cam_orientation.roll);
+    coordinate_transform_2_.updateCamPosition(cam_position.x, cam_position.y, cam_position.z);
     cv::Mat display = frame.clone();
     visualizer_.render(display, vis_data,
-                       coordinate_transform_,
+                       coordinate_transform_2_,
                        pose_solver_);
 
     result.display = display;
