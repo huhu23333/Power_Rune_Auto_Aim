@@ -12,6 +12,7 @@
 #include <chrono>
 #include <memory>
 #include <vector>
+#include <deque>
 #include <utility>
 #include <thread>
 #include <atomic>
@@ -46,7 +47,7 @@ struct PipelineData {
     // ==================== 阶段2：位姿解算 + 坐标转换 ====================
     struct Stage2Data {
         CombinedPoseResult combined_pose;
-        bool pose_valid = false;   // 供阶段3分支使用
+        bool pose_valid = false;
         cv::Vec3f pr_world_posi   = cv::Vec3f(0, 0, 0);
         cv::Vec3f pr_world_euler  = cv::Vec3f(0, 0, 0);
         cv::Mat   pr_world_rot_mat;
@@ -62,7 +63,6 @@ struct PipelineData {
         cv::Mat   predicted_R;
         float filtered_euler_roll = 0.0f;
         float angular_velocity    = 0.0f;
-        // Roll 预测器输出
         bool  fit_valid    = false;
         float a_fitted     = 0.0f;
         float omega_fitted = 0.0f;
@@ -80,31 +80,68 @@ struct PipelineData {
 };
 
 /**
- * @brief 能量机关追踪流水线（异步阶段版本）
+ * @brief 能量机关追踪流水线（异步阶段 + 调度器版本）
  *
- * 四个处理阶段各有独立线程，通过 start(data) 发起异步执行、isIdle() 轮询完成。
- * 构造时为每个阶段分配线程，析构时安全回收。
+ * 四个阶段各有独立工作线程。调度器线程在构造时启动，轮询阶段状态并管理多级缓冲队列。
+ * 外部通过 addFrame / tryPopFrame 投喂帧和提取到时帧。
  */
 class PowerRuneTracker {
 public:
+    static constexpr int MAX_STAGE1_BATCH = 4;
+
     struct ProcessResult {
         cv::Mat display;
         size_t detection_count = 0;
+        bool valid = false;
     };
 
-    PowerRuneTracker();
+    /**
+     * @param max_queue_size   各阶段间缓冲队列最大长度 (a)，默认10
+     * @param max_delay_seconds 提取帧的最大延迟秒数 (b)，默认0.3
+     */
+    PowerRuneTracker(int max_queue_size = 10, float max_delay_seconds = 0.3f);
     ~PowerRuneTracker();
 
     /**
-     * @brief 处理单帧图像（同步风格：逐阶段 start → 轮询 isIdle → 下一阶段）
-     * @param frame            输入图像
-     * @param frame_timestamp  该帧的时间戳（来自输入源）
-     * @return ProcessResult   包含绘制后的显示图像和检测数量
+     * @brief 输入帧：构造 PipelineData 加入输入缓冲队列
+     * @note 当队列长度 >= max_queue_size 时阻塞
      */
-    ProcessResult process(const cv::Mat& frame,
-                          const std::chrono::steady_clock::time_point& frame_timestamp);
+    void addFrame(const cv::Mat& frame,
+                  const std::chrono::steady_clock::time_point& frame_timestamp,
+                  bool move_frame = false);
+
+    /**
+     * @brief 提取到时帧：若输出队列队头时间戳与传入时间戳相差 >= max_delay_seconds 则返回
+     * @return ProcessResult，valid 为 false 表示未到时或队列为空
+     */
+    ProcessResult tryPopFrame(const std::chrono::steady_clock::time_point& timestamp);
 
 private:
+    static constexpr int NUM_STAGES = 4;
+
+    int max_queue_size_;
+    float max_delay_seconds_;
+
+    // ==================== 缓冲队列 ====================
+    // 输入帧缓冲队列 (addFrame ↔ 调度器)
+    std::deque<std::unique_ptr<PipelineData>> input_queue_;
+    std::mutex input_mtx_;
+    std::condition_variable input_cv_;
+
+    // 阶段间缓冲队列 (0:阶段1→2, 1:阶段2→3, 2:阶段3→4) — 仅调度器访问，无需锁
+    std::deque<std::unique_ptr<PipelineData>> inter_queues_[NUM_STAGES - 1];
+
+    // 待输出帧缓冲队列 (调度器 ↔ tryPopFrame)
+    std::deque<std::unique_ptr<PipelineData>> output_queue_;
+    std::mutex output_mtx_;
+
+    // ==================== 处理中数据 ====================
+    // in_flight_[0] 对应阶段2, [1] 对应阶段3, [2] 对应阶段4（nullptr 表示无数据）
+    std::unique_ptr<PipelineData> in_flight_[NUM_STAGES - 1];
+
+    // 阶段1批量处理中数据（持有所有权，阶段完成后移入 inter_queues_[0]）
+    std::vector<std::unique_ptr<PipelineData>> stage1_batch_;
+
     // ==================== 阶段1：推理 ====================
     struct Stage1 {
         std::unique_ptr<YoloPoseInfer> infer_p;
@@ -179,6 +216,12 @@ private:
         bool isIdle() const;
         void run();
     } stage4_;
+
+    // ==================== 调度器线程 ====================
+    std::thread scheduler_thread_;
+    std::atomic<bool> scheduler_exit_{false};
+
+    void schedulerLoop();
 };
 
 #endif // POWER_RUNE_TRACKER_H

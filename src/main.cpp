@@ -49,11 +49,9 @@ int main(int argc, char** argv) {
 
     // 5. 统一主循环
     cv::Mat frame;
-    int last_wait_key_delay = 0;
+    PowerRuneTracker::ProcessResult last_result;
 
     while (true) {
-        auto process_start = std::chrono::steady_clock::now();
-
         std::chrono::steady_clock::time_point frame_timestamp;
         if (!input_mode->getNextFrame(frame, frame_timestamp)) break;
         if (frame.empty()) {
@@ -61,34 +59,37 @@ int main(int argc, char** argv) {
             continue;
         }
 
-        // 追踪流水线: process_start ~ process_end 全部封装在 tracker.process() 中
-        // 包括：设置相机位姿、推理、位姿解算、坐标转换、滤波、预测、可视化渲染
-        // 所有时间点均来自 frame_timestamp，不调用 chrono::steady_clock::now()
-        PowerRuneTracker::ProcessResult process_result = tracker.process(frame, frame_timestamp);
-        cv::Mat display = process_result.display;
-        size_t detection_count = process_result.detection_count;
+        // 将帧送入流水线
+        tracker.addFrame(frame, frame_timestamp, true);
+        auto frame_size = frame.size;
 
-        auto process_end = std::chrono::steady_clock::now();
-        double process_ms = std::chrono::duration<double, std::milli>(process_end - process_start).count();
+        // 轮询提取到时帧
+        PowerRuneTracker::ProcessResult result = tracker.tryPopFrame(frame_timestamp);
+
+        // 仅当有效时更新最后结果
+        if (result.valid) {
+            last_result = result;
+        }
+
+        // 显示
+        cv::Mat display;
+        size_t detection_count = 0;
+        if (last_result.valid && !last_result.display.empty()) {
+            display = last_result.display;
+            detection_count = last_result.detection_count;
+        } else {
+            display = frame.clone();
+            detection_count = 0;
+        }
+
         std::string info;
-        float total_fps = process_ms > 0.0f ? 1000.0f / process_ms : 0.0f;
-        info = cv::format("Detections: %zu | Mode: %s | Process: %.1f ms (max %.1f FPS, sleep %d ms, delayed %.1f ms)",
-                        detection_count, input_mode->getName().c_str(),
-                        process_ms, total_fps, last_wait_key_delay,
-                        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - frame_timestamp).count());
+        info = cv::format("Detections: %zu | Mode: %s",
+                        detection_count, input_mode->getName().c_str());
         putText(display, info, cv::Point(10, 30), cv::FONT_HERSHEY_SIMPLEX, 0.6, cv::Scalar(0, 255, 0), 2);
 
         imshow("YOLO-pose Detection", display);
 
-        int wait_key_delay = input_mode->getWaitKeyDelay();
-        if (wait_key_delay) {
-            wait_key_delay = std::max(wait_key_delay - 
-                static_cast<int>(std::ceil(std::chrono::duration<double, std::milli>(
-                    std::chrono::steady_clock::now() - frame_timestamp).count())), 
-                1);
-        }
-        last_wait_key_delay = wait_key_delay;
-        int key = cv::waitKey(wait_key_delay) & 0xFF;
+        int key = cv::waitKey(input_mode->getWaitKeyDelay()) & 0xFF;
         if (key == 'q' || key == 'Q' || key == 27) {
             break;
         }

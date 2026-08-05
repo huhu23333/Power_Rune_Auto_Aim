@@ -1,6 +1,6 @@
 #include "PowerRuneTracker.h"
 #include <string>
-
+#include <iostream>
 
 // ==================== 硬编码模型路径 ====================
 const std::string ONNX_MODEL_PATH = "Model/power_rune.onnx";
@@ -17,7 +17,7 @@ static const DistortionCoefficients distortion{0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
 static const float conf_threshold = 0.5f;
 
 
-// ==================== 阶段1：推理 start / isIdle / run ====================
+// ==================== 阶段1：推理 ====================
 
 void PowerRuneTracker::Stage1::start(std::vector<PipelineData*>& d_list)
 {
@@ -47,7 +47,6 @@ void PowerRuneTracker::Stage1::run()
         std::vector<PipelineData*> local_data_list = data_list;
         lock.unlock();
 
-        // 收集所有帧，调用批量推理
         std::vector<cv::Mat> frames;
         frames.reserve(local_data_list.size());
         for (auto* d : local_data_list) {
@@ -57,18 +56,16 @@ void PowerRuneTracker::Stage1::run()
         std::vector<std::vector<PoseDetection>> batch_results =
             infer_p->infer(frames, conf_threshold);
 
-        // 分发结果回各 PipelineData
         for (size_t i = 0; i < local_data_list.size(); ++i) {
             local_data_list[i]->stage1.detections = batch_results[i];
         }
 
-        // 完成，回到空闲状态
         idle.store(true);
     }
 }
 
 
-// ==================== 阶段2：位姿解算 + 坐标转换 start / isIdle / run ====================
+// ==================== 阶段2：位姿解算 + 坐标转换 ====================
 
 void PowerRuneTracker::Stage2::start(PipelineData& d)
 {
@@ -98,23 +95,18 @@ void PowerRuneTracker::Stage2::run()
         PipelineData* d = data;
         lock.unlock();
 
-        // 更新相机位姿
         coord_transform.updateCamOrientation(
             d->initial.cam_yaw, d->initial.cam_pitch, d->initial.cam_roll);
         coord_transform.updateCamPosition(
             d->initial.cam_x, d->initial.cam_y, d->initial.cam_z);
 
-        // PnP 位姿解算
         d->stage2.combined_pose =
             pose_solver.estimateCombinedPose(d->stage1.detections);
 
         if (d->stage2.combined_pose.valid()) {
             d->stage2.pose_valid = true;
-
-            // 多步连续转换: tvec → 世界位置
             d->stage2.pr_world_posi =
                 coord_transform.pnpTvecToWorldPosi(d->stage2.combined_pose.tvec);
-            // 多步连续转换: rvec → 世界欧拉角
             d->stage2.pr_world_euler =
                 coord_transform.pnpRvecToWorldEuler(d->stage2.combined_pose.rvec);
             d->stage2.pr_world_rot_mat =
@@ -128,7 +120,7 @@ void PowerRuneTracker::Stage2::run()
 }
 
 
-// ==================== 阶段3：滤波 + 预测 start / isIdle / run ====================
+// ==================== 阶段3：滤波 + 预测 ====================
 
 void PowerRuneTracker::Stage3::start(PipelineData& d)
 {
@@ -159,7 +151,6 @@ void PowerRuneTracker::Stage3::run()
         lock.unlock();
 
         if (d->stage2.pose_valid) {
-            // Y轴滤波 (自动初始化 + 更新，dt 在 filter 内部自动计算)
             float time_diff = std::chrono::duration<float>(
                 d->initial.frame_timestamp - last_valid_timestamp).count();
             bool is_continuous = time_diff < 0.05f;
@@ -170,7 +161,6 @@ void PowerRuneTracker::Stage3::run()
                 is_continuous);
             last_valid_timestamp = d->initial.frame_timestamp;
 
-            // 读取滤波结果
             d->stage3.filtered_omega = y_axis_filter.getAngularVelocity();
             d->stage3.jump_a         = y_axis_filter.getJumpA();
             d->stage3.flip           = y_axis_filter.getFlip();
@@ -178,39 +168,33 @@ void PowerRuneTracker::Stage3::run()
             d->stage3.filtered_R     = y_axis_filter.getRotation(false);
             d->stage3.predicted_R    = y_axis_filter.predictRotation(0.3f, true);
 
-            // 根据角速度设置 Roll 预测器方向
             if (d->stage3.filtered_omega > 0.0f) {
                 roll_predictor.setDirection(1);
             } else if (d->stage3.filtered_omega < 0.0f) {
                 roll_predictor.setDirection(-1);
             }
 
-            // Roll 预测器: 输入 = rotationMatrixToEuler(filtered_R) 的 roll 分量(第三分量)
             cv::Vec3f filtered_euler = CoordinateTransform::rotationMatrixToEuler(
                 y_axis_filter.getRotation(true));
             d->stage3.filtered_euler_roll = filtered_euler[2];
             roll_predictor.update(filtered_euler[2], d->initial.frame_timestamp);
         } else {
-            // 无有效位姿时的处理
             float time_since_valid = std::chrono::duration<float>(
                 d->initial.frame_timestamp - last_valid_timestamp).count();
             if (time_since_valid > 3.0f) {
                 y_axis_filter.reset();
                 roll_predictor.reset();
             } else {
-                // 未超时：Roll 预测器仅做 o_t 时间推移，不重新拟合
                 roll_predictor.updateWithoutData(d->initial.frame_timestamp);
             }
         }
 
-        // 无论位姿是否有效，均填充 Roll 预测器可视化数据
         d->stage3.fit_valid    = roll_predictor.isValid();
         d->stage3.a_fitted     = roll_predictor.getA();
         d->stage3.omega_fitted = roll_predictor.getOmega();
         d->stage3.o_t_fitted   = roll_predictor.getO_t();
         d->stage3.direction    = roll_predictor.getDirection();
 
-        // 填充 Roll 预测器可视化曲线数据
         if (roll_predictor.isValid()) {
             roll_predictor.getVisualizationPoints(
                 d->stage3.fitted_curve,
@@ -222,7 +206,7 @@ void PowerRuneTracker::Stage3::run()
 }
 
 
-// ==================== 阶段4：可视化绘制 start / isIdle / run ====================
+// ==================== 阶段4：可视化绘制 ====================
 
 void PowerRuneTracker::Stage4::start(PipelineData& d)
 {
@@ -252,13 +236,11 @@ void PowerRuneTracker::Stage4::run()
         PipelineData* d = data;
         lock.unlock();
 
-        // 更新相机位姿
         coord_transform.updateCamOrientation(
             d->initial.cam_yaw, d->initial.cam_pitch, d->initial.cam_roll);
         coord_transform.updateCamPosition(
             d->initial.cam_x, d->initial.cam_y, d->initial.cam_z);
 
-        // 将流水线数据打包为可视化所需结构
         VisualizationData vis_data;
         vis_data.detection.detections = d->stage1.detections;
 
@@ -284,7 +266,6 @@ void PowerRuneTracker::Stage4::run()
         vis_data.roll_predictor.fitted_curve = d->stage3.fitted_curve;
         vis_data.roll_predictor.raw_points   = d->stage3.raw_points;
 
-        // 绘制
         cv::Mat display = d->initial.frame.clone();
         visualizer.render(display, vis_data,
             coord_transform,
@@ -298,10 +279,121 @@ void PowerRuneTracker::Stage4::run()
 }
 
 
-// ==================== PowerRuneTracker 构造 / 析构 ====================
+// ==================== 调度器线程（正序：阶段1→2→3→4） ====================
 
-PowerRuneTracker::PowerRuneTracker()
-    : stage2_(intrinsics, distortion)
+void PowerRuneTracker::schedulerLoop()
+{
+    while (!scheduler_exit_.load()) {
+        bool any_work = false;
+
+        // ---- 阶段1 ----
+        if (stage1_.isIdle()) {
+            // 将阶段1批量处理完的数据推入 inter_queues_[0]
+            for (auto& d : stage1_batch_) {
+                inter_queues_[0].push_back(std::move(d));
+            }
+            stage1_batch_.clear();
+
+            // 尝试从输入队列取数据给阶段1（最多 MAX_STAGE1_BATCH 条）
+            if (inter_queues_[0].size() < (size_t)max_queue_size_) {
+                std::vector<std::unique_ptr<PipelineData>> batch;
+                {
+                    std::unique_lock<std::mutex> lk(input_mtx_);
+                    size_t count = std::min(
+                        input_queue_.size(),
+                        (size_t)MAX_STAGE1_BATCH);
+                    for (size_t i = 0; i < count; ++i) {
+                        batch.push_back(std::move(input_queue_.front()));
+                        input_queue_.pop_front();
+                    }
+                } // unlock
+                if (!batch.empty()) {
+                    input_cv_.notify_one();
+
+                    // 构建原始指针列表传给 stage1
+                    std::vector<PipelineData*> ptrs;
+                    ptrs.reserve(batch.size());
+                    for (auto& d : batch) {
+                        ptrs.push_back(d.get());
+                    }
+                    stage1_batch_ = std::move(batch);
+                    stage1_.start(ptrs);
+                    any_work = true;
+                }
+            }
+        }
+
+        // ---- 阶段2 ----
+        if (stage2_.isIdle()) {
+            // 将阶段2处理中数据推入 inter_queues_[1]
+            if (in_flight_[0]) {
+                inter_queues_[1].push_back(std::move(in_flight_[0]));
+            }
+
+            // 尝试从 inter_queues_[0] 取数据给阶段2
+            if (inter_queues_[1].size() < (size_t)max_queue_size_
+                && !inter_queues_[0].empty()) {
+                in_flight_[0] = std::move(inter_queues_[0].front());
+                inter_queues_[0].pop_front();
+                stage2_.start(*in_flight_[0]);
+                any_work = true;
+            }
+        }
+
+        // ---- 阶段3 ----
+        if (stage3_.isIdle()) {
+            // 将阶段3处理中数据推入 inter_queues_[2]
+            if (in_flight_[1]) {
+                inter_queues_[2].push_back(std::move(in_flight_[1]));
+            }
+
+            // 尝试从 inter_queues_[1] 取数据给阶段3
+            if (inter_queues_[2].size() < (size_t)max_queue_size_
+                && !inter_queues_[1].empty()) {
+                in_flight_[1] = std::move(inter_queues_[1].front());
+                inter_queues_[1].pop_front();
+                stage3_.start(*in_flight_[1]);
+                any_work = true;
+            }
+        }
+
+        // ---- 阶段4 ----
+        if (stage4_.isIdle()) {
+            // 将阶段4处理中数据推入输出队列
+            if (in_flight_[2]) {
+                {
+                    std::lock_guard<std::mutex> lk(output_mtx_);
+                    output_queue_.push_back(std::move(in_flight_[2]));
+                }
+            }
+
+            // 尝试从 inter_queues_[2] 取数据给阶段4
+            {
+                std::lock_guard<std::mutex> lk(output_mtx_);
+                if (output_queue_.size() < (size_t)max_queue_size_
+                    && !inter_queues_[2].empty()) {
+                    in_flight_[2] = std::move(inter_queues_[2].front());
+                    inter_queues_[2].pop_front();
+                    stage4_.start(*in_flight_[2]);
+                    any_work = true;
+                }
+            }
+        }
+
+        // 避免忙等
+        if (!any_work) {
+            std::this_thread::sleep_for(std::chrono::microseconds(100));
+        }
+    }
+}
+
+
+// ==================== 构造 / 析构 ====================
+
+PowerRuneTracker::PowerRuneTracker(int max_queue_size, float max_delay_seconds)
+    : max_queue_size_(max_queue_size)
+    , max_delay_seconds_(max_delay_seconds)
+    , stage2_(intrinsics, distortion)
     , stage4_(intrinsics, distortion)
 {
     // 初始化 YoloPoseInfer
@@ -320,17 +412,25 @@ PowerRuneTracker::PowerRuneTracker()
     std::cout << "    Model: " << ONNX_MODEL_PATH << std::endl;
     std::cout << "    Device: " << device << std::endl;
     std::cout << "    Confidence threshold: " << local_conf << std::endl;
+    std::cout << "    Max queue size: " << max_queue_size_ << std::endl;
+    std::cout << "    Max delay: " << max_delay_seconds_ << "s" << std::endl;
     std::cout << "========================================" << std::endl;
 
-    // 启动各阶段工作线程
+    // 先启动各阶段工作线程
     stage1_.worker = std::thread(&Stage1::run, &stage1_);
     stage2_.worker = std::thread(&Stage2::run, &stage2_);
     stage3_.worker = std::thread(&Stage3::run, &stage3_);
     stage4_.worker = std::thread(&Stage4::run, &stage4_);
+
+    // 阶段线程启动后再启动调度器
+    scheduler_thread_ = std::thread(&PowerRuneTracker::schedulerLoop, this);
 }
 
 PowerRuneTracker::~PowerRuneTracker()
 {
+    // 通知调度器退出
+    scheduler_exit_.store(true);
+
     // 通知所有阶段退出
     {
         std::lock_guard<std::mutex> lock(stage1_.mtx);
@@ -353,48 +453,58 @@ PowerRuneTracker::~PowerRuneTracker()
     stage3_.cv.notify_one();
     stage4_.cv.notify_one();
 
+    // 等待调度器退出
+    if (scheduler_thread_.joinable()) scheduler_thread_.join();
+    // 等待阶段线程退出
     if (stage1_.worker.joinable()) stage1_.worker.join();
     if (stage2_.worker.joinable()) stage2_.worker.join();
     if (stage3_.worker.joinable()) stage3_.worker.join();
     if (stage4_.worker.joinable()) stage4_.worker.join();
+
+    // unique_ptr 自动清理所有队列和数据，无需手动 delete
 }
 
 
-// ==================== 主流程 ====================
+// ==================== 外部接口 ====================
+
+void PowerRuneTracker::addFrame(const cv::Mat& frame,
+                                const std::chrono::steady_clock::time_point& frame_timestamp,
+                                bool move_frame)
+{
+    auto data = std::make_unique<PipelineData>();
+    data->initial.frame = move_frame ? std::move(frame) : frame.clone();
+    data->initial.frame_timestamp = frame_timestamp;
+    data->initial.cam_yaw   = 0.0f;
+    data->initial.cam_pitch = 0.0f;
+    data->initial.cam_roll  = 0.0f;
+    data->initial.cam_x     = 0.0f;
+    data->initial.cam_y     = 0.0f;
+    data->initial.cam_z     = 0.0f;
+
+    std::unique_lock<std::mutex> lock(input_mtx_);
+    input_cv_.wait(lock, [this]() {
+        return input_queue_.size() < (size_t)max_queue_size_;
+    });
+    input_queue_.push_back(std::move(data));
+}
 
 PowerRuneTracker::ProcessResult
-PowerRuneTracker::process(const cv::Mat& frame,
-                          const std::chrono::steady_clock::time_point& frame_timestamp)
+PowerRuneTracker::tryPopFrame(const std::chrono::steady_clock::time_point& timestamp)
 {
-    PipelineData data;
-
-    // 填充初始数据
-    data.initial.frame = frame;
-    data.initial.frame_timestamp = frame_timestamp;
-    // 相机位姿后续会作为参数传入（占位符）
-    data.initial.cam_yaw   = 0.0f;
-    data.initial.cam_pitch = 0.0f;
-    data.initial.cam_roll  = 0.0f;
-    data.initial.cam_x     = 0.0f;
-    data.initial.cam_y     = 0.0f;
-    data.initial.cam_z     = 0.0f;
-
-    // 按阶段执行：start → 轮询等待空闲 → 下一阶段
-    std::vector<PipelineData*> data_list{&data};
-    stage1_.start(data_list);
-    while (!stage1_.isIdle()) {}
-
-    stage2_.start(data);
-    while (!stage2_.isIdle()) {}
-
-    stage3_.start(data);
-    while (!stage3_.isIdle()) {}
-
-    stage4_.start(data);
-    while (!stage4_.isIdle()) {}
-
     ProcessResult result;
-    result.display = data.stage4.display;
-    result.detection_count = data.stage4.detection_count;
+
+    std::lock_guard<std::mutex> lock(output_mtx_);
+    if (output_queue_.empty()) return result;
+
+    auto& front = output_queue_.front();
+    float diff = std::chrono::duration<float>(
+        timestamp - front->initial.frame_timestamp).count();
+    if (diff >= max_delay_seconds_) {
+        result.display = front->stage4.display;
+        result.detection_count = front->stage4.detection_count;
+        result.valid = true;
+        output_queue_.pop_front(); // unique_ptr 自动释放
+    }
+
     return result;
 }
