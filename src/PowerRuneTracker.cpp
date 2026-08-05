@@ -53,8 +53,9 @@ PowerRuneTracker::process(const cv::Mat& frame,
     coordinate_transform_.updateCamOrientation(0.0f, 0.0f, 0.0f);
     coordinate_transform_.updateCamPosition(0.0f, 0.0f, 0.0f);
 
-    // 推理
-    std::vector<PoseDetection> detections = infer_p_->infer(frame, conf_threshold_);
+    // 推理 (单帧batch推理)
+    std::vector<std::vector<PoseDetection>> batch_results = infer_p_->infer({frame}, conf_threshold_);
+    std::vector<PoseDetection> detections = batch_results.empty() ? std::vector<PoseDetection>() : batch_results[0];
 
     // 打包可视化数据
     VisualizationData vis_data;
