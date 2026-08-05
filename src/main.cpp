@@ -1,5 +1,5 @@
 #include "YoloPoseInfer.h"
-#include "PowerRuneTracker.h"
+#include "PowerRunePipeline.h"
 #include "IInputMode.h"
 #include "InteractiveInputMode.h"
 #include "VideoInputMode.h"
@@ -46,7 +46,7 @@ int main(int argc, char** argv) {
     std::cout << "Input mode: " << input_mode->getName() << std::endl;
 
     // 2. 初始化追踪流水线
-    PowerRuneTracker tracker;
+    PowerRunePipeline tracker;
 
     // 3. 线程间共享的帧时间戳（原子变量）
     using TimePoint = std::chrono::steady_clock::time_point;
@@ -84,7 +84,7 @@ int main(int argc, char** argv) {
 
     // 5. 处理/显示线程
     std::thread process_thread([&]() {
-        PowerRuneTracker::ProcessResult last_result;
+        PowerRunePipeline::ProcessResult last_result;
 
         while (!t1_done.load(std::memory_order_acquire)) {
             // 读取共享时间戳
@@ -95,7 +95,7 @@ int main(int argc, char** argv) {
             }
 
             // 轮询提取到时帧
-            PowerRuneTracker::ProcessResult result = tracker.tryPopFrame(timestamp);
+            PowerRunePipeline::ProcessResult result = tracker.tryPopFrame(timestamp);
 
             if (!last_result.valid) {
                 // 第一次读取到 valid 数据：保存到 last_result 并将其设为 valid

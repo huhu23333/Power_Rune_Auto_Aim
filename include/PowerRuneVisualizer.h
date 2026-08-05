@@ -14,7 +14,7 @@
 /**
  * @brief 可视化所需的数据打包结构体
  *
- * 由数据处理流程(PowerRuneTracker)填充，传递给PowerRuneVisualizer进行绘制。
+ * 由数据处理流程(PowerRunePipeline)填充，传递给PowerRuneVisualizer进行绘制。
  * 内部按数据来源分组为嵌套结构体。
  */
 struct VisualizationData {
@@ -58,7 +58,7 @@ struct VisualizationData {
 /**
  * @brief 能量机关可视化绘制类
  *
- * 将所有仅用于可视化的绘制逻辑从PowerRuneTracker中分离到此类的render方法中。
+ * 将所有仅用于可视化的绘制逻辑从PowerRunePipeline中分离到此类的render方法中。
  * 包括：检测框绘制、位姿坐标轴(五边形+三轴)绘制、文字叠加等。
  */
 class PowerRuneVisualizer {

@@ -26,7 +26,7 @@ set(SOURCES
     src/YoloPoseInfer.cpp
     src/PowerRunePoseSolver.cpp
     src/PowerRuneVisualizer.cpp
-    src/PowerRuneTracker.cpp
+    src/PowerRunePipeline.cpp
     src/RollPredictor.cpp
     src/InteractiveInputMode.cpp
     src/VideoInputMode.cpp

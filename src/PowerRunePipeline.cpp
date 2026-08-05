@@ -1,4 +1,4 @@
-#include "PowerRuneTracker.h"
+#include "PowerRunePipeline.h"
 #include <string>
 #include <iostream>
 
@@ -19,7 +19,7 @@ static const float conf_threshold = 0.5f;
 
 // ==================== 阶段1：推理 ====================
 
-void PowerRuneTracker::Stage1::start(std::vector<PipelineData*>& d_list)
+void PowerRunePipeline::Stage1::start(std::vector<PipelineData*>& d_list)
 {
     if (!idle.load()) {
         throw std::runtime_error("Stage1::start: stage is not idle");
@@ -32,12 +32,12 @@ void PowerRuneTracker::Stage1::start(std::vector<PipelineData*>& d_list)
     cv.notify_one();
 }
 
-bool PowerRuneTracker::Stage1::isIdle() const
+bool PowerRunePipeline::Stage1::isIdle() const
 {
     return idle.load();
 }
 
-void PowerRuneTracker::Stage1::run()
+void PowerRunePipeline::Stage1::run()
 {
     while (true) {
         std::unique_lock<std::mutex> lock(mtx);
@@ -67,7 +67,7 @@ void PowerRuneTracker::Stage1::run()
 
 // ==================== 阶段2：位姿解算 + 坐标转换 ====================
 
-void PowerRuneTracker::Stage2::start(PipelineData& d)
+void PowerRunePipeline::Stage2::start(PipelineData& d)
 {
     if (!idle.load()) {
         throw std::runtime_error("Stage2::start: stage is not idle");
@@ -80,12 +80,12 @@ void PowerRuneTracker::Stage2::start(PipelineData& d)
     cv.notify_one();
 }
 
-bool PowerRuneTracker::Stage2::isIdle() const
+bool PowerRunePipeline::Stage2::isIdle() const
 {
     return idle.load();
 }
 
-void PowerRuneTracker::Stage2::run()
+void PowerRunePipeline::Stage2::run()
 {
     while (true) {
         std::unique_lock<std::mutex> lock(mtx);
@@ -122,7 +122,7 @@ void PowerRuneTracker::Stage2::run()
 
 // ==================== 阶段3：滤波 + 预测 ====================
 
-void PowerRuneTracker::Stage3::start(PipelineData& d)
+void PowerRunePipeline::Stage3::start(PipelineData& d)
 {
     if (!idle.load()) {
         throw std::runtime_error("Stage3::start: stage is not idle");
@@ -135,12 +135,12 @@ void PowerRuneTracker::Stage3::start(PipelineData& d)
     cv.notify_one();
 }
 
-bool PowerRuneTracker::Stage3::isIdle() const
+bool PowerRunePipeline::Stage3::isIdle() const
 {
     return idle.load();
 }
 
-void PowerRuneTracker::Stage3::run()
+void PowerRunePipeline::Stage3::run()
 {
     while (true) {
         std::unique_lock<std::mutex> lock(mtx);
@@ -208,7 +208,7 @@ void PowerRuneTracker::Stage3::run()
 
 // ==================== 阶段4：可视化绘制 ====================
 
-void PowerRuneTracker::Stage4::start(PipelineData& d)
+void PowerRunePipeline::Stage4::start(PipelineData& d)
 {
     if (!idle.load()) {
         throw std::runtime_error("Stage4::start: stage is not idle");
@@ -221,12 +221,12 @@ void PowerRuneTracker::Stage4::start(PipelineData& d)
     cv.notify_one();
 }
 
-bool PowerRuneTracker::Stage4::isIdle() const
+bool PowerRunePipeline::Stage4::isIdle() const
 {
     return idle.load();
 }
 
-void PowerRuneTracker::Stage4::run()
+void PowerRunePipeline::Stage4::run()
 {
     while (true) {
         std::unique_lock<std::mutex> lock(mtx);
@@ -281,7 +281,7 @@ void PowerRuneTracker::Stage4::run()
 
 // ==================== 调度器线程（正序：阶段1→2→3→4） ====================
 
-void PowerRuneTracker::schedulerLoop()
+void PowerRunePipeline::schedulerLoop()
 {
     while (!scheduler_exit_.load()) {
         bool any_work = false;
@@ -403,7 +403,7 @@ void PowerRuneTracker::schedulerLoop()
 
 // ==================== 构造 / 析构 ====================
 
-PowerRuneTracker::PowerRuneTracker(int max_queue_size, float max_delay_seconds)
+PowerRunePipeline::PowerRunePipeline(int max_queue_size, float max_delay_seconds)
     : max_queue_size_(max_queue_size)
     , max_delay_seconds_(max_delay_seconds)
     , stage2_(intrinsics, distortion)
@@ -436,10 +436,10 @@ PowerRuneTracker::PowerRuneTracker(int max_queue_size, float max_delay_seconds)
     stage4_.worker = std::thread(&Stage4::run, &stage4_);
 
     // 阶段线程启动后再启动调度器
-    scheduler_thread_ = std::thread(&PowerRuneTracker::schedulerLoop, this);
+    scheduler_thread_ = std::thread(&PowerRunePipeline::schedulerLoop, this);
 }
 
-PowerRuneTracker::~PowerRuneTracker()
+PowerRunePipeline::~PowerRunePipeline()
 {
     // 通知调度器退出
     scheduler_exit_.store(true);
@@ -480,7 +480,7 @@ PowerRuneTracker::~PowerRuneTracker()
 
 // ==================== 外部接口 ====================
 
-void PowerRuneTracker::addFrame(cv::Mat frame,
+void PowerRunePipeline::addFrame(cv::Mat frame,
                                 const std::chrono::steady_clock::time_point& frame_timestamp)
 {
     auto data = std::make_unique<PipelineData>();
@@ -500,8 +500,8 @@ void PowerRuneTracker::addFrame(cv::Mat frame,
     input_queue_.push_back(std::move(data));
 }
 
-PowerRuneTracker::ProcessResult
-PowerRuneTracker::tryPopFrame(const std::chrono::steady_clock::time_point& timestamp)
+PowerRunePipeline::ProcessResult
+PowerRunePipeline::tryPopFrame(const std::chrono::steady_clock::time_point& timestamp)
 {
     ProcessResult result;
 

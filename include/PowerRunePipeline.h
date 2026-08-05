@@ -1,5 +1,5 @@
-#ifndef POWER_RUNE_TRACKER_H
-#define POWER_RUNE_TRACKER_H
+#ifndef POWER_RUNE_PIPELINE_H
+#define POWER_RUNE_PIPELINE_H
 
 #include "YoloPoseInfer.h"
 #include "PowerRunePoseSolver.h"
@@ -85,7 +85,7 @@ struct PipelineData {
  * 四个阶段各有独立工作线程。调度器线程在构造时启动，轮询阶段状态并管理多级缓冲队列。
  * 外部通过 addFrame / tryPopFrame 投喂帧和提取到时帧。
  */
-class PowerRuneTracker {
+class PowerRunePipeline {
 public:
     static constexpr int MAX_STAGE1_BATCH = 4;
 
@@ -118,8 +118,8 @@ public:
      * @param max_queue_size   各阶段间缓冲队列最大长度 (a)，默认10
      * @param max_delay_seconds 提取帧的最大延迟秒数 (b)，默认0.3
      */
-    PowerRuneTracker(int max_queue_size = 10, float max_delay_seconds = 0.1f);
-    ~PowerRuneTracker();
+    PowerRunePipeline(int max_queue_size = 10, float max_delay_seconds = 0.1f);
+    ~PowerRunePipeline();
 
     /**
      * @brief 输入帧：构造 PipelineData 加入输入缓冲队列
@@ -246,4 +246,4 @@ private:
     void schedulerLoop();
 };
 
-#endif // POWER_RUNE_TRACKER_H
+#endif // POWER_RUNE_PIPELINE_H

@@ -10,8 +10,8 @@ set(CMAKE_DEPENDS_LANGUAGES
 set(CMAKE_DEPENDS_DEPENDENCY_FILES
   "/home/huhu233/rm2027/Power_Rune_Auto_Aim/src/CoordinateTransform.cpp" "CMakeFiles/power_rune_tracker_demo.dir/src/CoordinateTransform.cpp.o" "gcc" "CMakeFiles/power_rune_tracker_demo.dir/src/CoordinateTransform.cpp.o.d"
   "/home/huhu233/rm2027/Power_Rune_Auto_Aim/src/InteractiveInputMode.cpp" "CMakeFiles/power_rune_tracker_demo.dir/src/InteractiveInputMode.cpp.o" "gcc" "CMakeFiles/power_rune_tracker_demo.dir/src/InteractiveInputMode.cpp.o.d"
+  "/home/huhu233/rm2027/Power_Rune_Auto_Aim/src/PowerRunePipeline.cpp" "CMakeFiles/power_rune_tracker_demo.dir/src/PowerRunePipeline.cpp.o" "gcc" "CMakeFiles/power_rune_tracker_demo.dir/src/PowerRunePipeline.cpp.o.d"
   "/home/huhu233/rm2027/Power_Rune_Auto_Aim/src/PowerRunePoseSolver.cpp" "CMakeFiles/power_rune_tracker_demo.dir/src/PowerRunePoseSolver.cpp.o" "gcc" "CMakeFiles/power_rune_tracker_demo.dir/src/PowerRunePoseSolver.cpp.o.d"
-  "/home/huhu233/rm2027/Power_Rune_Auto_Aim/src/PowerRuneTracker.cpp" "CMakeFiles/power_rune_tracker_demo.dir/src/PowerRuneTracker.cpp.o" "gcc" "CMakeFiles/power_rune_tracker_demo.dir/src/PowerRuneTracker.cpp.o.d"
   "/home/huhu233/rm2027/Power_Rune_Auto_Aim/src/PowerRuneVisualizer.cpp" "CMakeFiles/power_rune_tracker_demo.dir/src/PowerRuneVisualizer.cpp.o" "gcc" "CMakeFiles/power_rune_tracker_demo.dir/src/PowerRuneVisualizer.cpp.o.d"
   "/home/huhu233/rm2027/Power_Rune_Auto_Aim/src/RollPredictor.cpp" "CMakeFiles/power_rune_tracker_demo.dir/src/RollPredictor.cpp.o" "gcc" "CMakeFiles/power_rune_tracker_demo.dir/src/RollPredictor.cpp.o.d"
   "/home/huhu233/rm2027/Power_Rune_Auto_Aim/src/VideoInputMode.cpp" "CMakeFiles/power_rune_tracker_demo.dir/src/VideoInputMode.cpp.o" "gcc" "CMakeFiles/power_rune_tracker_demo.dir/src/VideoInputMode.cpp.o.d"
