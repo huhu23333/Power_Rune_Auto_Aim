@@ -1,8 +1,6 @@
 file(REMOVE_RECURSE
   "CMakeFiles/power_rune_tracker_demo.dir/src/CoordinateTransform.cpp.o"
   "CMakeFiles/power_rune_tracker_demo.dir/src/CoordinateTransform.cpp.o.d"
-  "CMakeFiles/power_rune_tracker_demo.dir/src/CubeRotationCalculator.cpp.o"
-  "CMakeFiles/power_rune_tracker_demo.dir/src/CubeRotationCalculator.cpp.o.d"
   "CMakeFiles/power_rune_tracker_demo.dir/src/FrameRateCounter.cpp.o"
   "CMakeFiles/power_rune_tracker_demo.dir/src/FrameRateCounter.cpp.o.d"
   "CMakeFiles/power_rune_tracker_demo.dir/src/InteractiveInputMode.cpp.o"
@@ -15,6 +13,8 @@ file(REMOVE_RECURSE
   "CMakeFiles/power_rune_tracker_demo.dir/src/PowerRuneVisualizer.cpp.o.d"
   "CMakeFiles/power_rune_tracker_demo.dir/src/RollPredictor.cpp.o"
   "CMakeFiles/power_rune_tracker_demo.dir/src/RollPredictor.cpp.o.d"
+  "CMakeFiles/power_rune_tracker_demo.dir/src/TargetPositionCalculator.cpp.o"
+  "CMakeFiles/power_rune_tracker_demo.dir/src/TargetPositionCalculator.cpp.o.d"
   "CMakeFiles/power_rune_tracker_demo.dir/src/VideoInputMode.cpp.o"
   "CMakeFiles/power_rune_tracker_demo.dir/src/VideoInputMode.cpp.o.d"
   "CMakeFiles/power_rune_tracker_demo.dir/src/YAxisFilter.cpp.o"

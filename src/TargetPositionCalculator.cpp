@@ -1,7 +1,7 @@
-#include "CubeRotationCalculator.h"
+#include "TargetPositionCalculator.h"
 #include <cmath>
 
-std::vector<cv::Vec3f> CubeRotationCalculator::calculate(
+std::vector<cv::Vec3f> TargetPositionCalculator::calculate(
     const cv::Vec3f& position,
     const cv::Mat& rotation_matrix,
     const std::vector<int>& rotation_counts)
@@ -20,7 +20,7 @@ std::vector<cv::Vec3f> CubeRotationCalculator::calculate(
     for (int count : rotation_counts) {
         float angle = count * TWO_PI_OVER_5;
 
-        // ROTMETH: 绕 Y 轴: (x, y, z) -> (x*c + z*s, y, -x*s + z*c)
+        // Rodrigues: 绕 Y 轴: (x, y, z) -> (x*c + z*s, y, -x*s + z*c)
         float c = std::cos(angle);
         float s = std::sin(angle);
         float rx = local_x * c + local_z * s;

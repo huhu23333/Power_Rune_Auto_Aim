@@ -615,7 +615,7 @@ CMakeFiles/power_rune_tracker_demo.dir/src/main.cpp.o: \
  /usr/include/eigen3/Eigen/src/Geometry/arch/Geometry_SIMD.h \
  /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/RollPredictor.h \
  /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/PowerRuneVisualizer.h \
- /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/CubeRotationCalculator.h \
+ /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/TargetPositionCalculator.h \
  /usr/include/c++/11/thread /usr/include/c++/11/bits/std_thread.h \
  /usr/include/c++/11/bits/this_thread_sleep.h \
  /usr/include/c++/11/condition_variable \

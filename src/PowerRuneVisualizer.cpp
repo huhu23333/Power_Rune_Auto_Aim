@@ -228,15 +228,15 @@ void PowerRuneVisualizer::render(Mat& image,
         );
     }
 
-    // 6. 绘制方块旋转可视化点
-    // 滤波位姿下的方块（黄色圆点，半径10）
+    // 6. 绘制目标位置可视化点
+    // 滤波位姿下的目标位置（黄色圆点，半径10）
     for (const auto& pt : data.filtered_cube_points) {
         cv::Point2f img_pt = worldToImage(pt, coordinate_transform, pose_solver);
         if (img_pt.x >= 0) {
             cv::circle(image, img_pt, 10, Scalar(0, 255, 255), -1);
         }
     }
-    // 预测位姿下的方块（天蓝色圆点，半径10）
+    // 预测位姿下的目标位置（天蓝色圆点，半径10）
     for (const auto& pt : data.predictor_cube_points) {
         cv::Point2f img_pt = worldToImage(pt, coordinate_transform, pose_solver);
         if (img_pt.x >= 0) {

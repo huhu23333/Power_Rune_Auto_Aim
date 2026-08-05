@@ -7,7 +7,7 @@
 #include "YAxisFilter.h"
 #include "RollPredictor.h"
 #include "PowerRuneVisualizer.h"
-#include "CubeRotationCalculator.h"
+#include "TargetPositionCalculator.h"
 
 #include <opencv2/opencv.hpp>
 #include <chrono>

@@ -223,19 +223,19 @@ CMakeFiles/power_rune_tracker_demo.dir/src/FrameRateCounter.cpp.s: cmake_force
 	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green "Compiling CXX source to assembly CMakeFiles/power_rune_tracker_demo.dir/src/FrameRateCounter.cpp.s"
 	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /home/huhu233/rm2027/Power_Rune_Auto_Aim/src/FrameRateCounter.cpp -o CMakeFiles/power_rune_tracker_demo.dir/src/FrameRateCounter.cpp.s
 
-CMakeFiles/power_rune_tracker_demo.dir/src/CubeRotationCalculator.cpp.o: CMakeFiles/power_rune_tracker_demo.dir/flags.make
-CMakeFiles/power_rune_tracker_demo.dir/src/CubeRotationCalculator.cpp.o: ../src/CubeRotationCalculator.cpp
-CMakeFiles/power_rune_tracker_demo.dir/src/CubeRotationCalculator.cpp.o: CMakeFiles/power_rune_tracker_demo.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/huhu233/rm2027/Power_Rune_Auto_Aim/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_12) "Building CXX object CMakeFiles/power_rune_tracker_demo.dir/src/CubeRotationCalculator.cpp.o"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/power_rune_tracker_demo.dir/src/CubeRotationCalculator.cpp.o -MF CMakeFiles/power_rune_tracker_demo.dir/src/CubeRotationCalculator.cpp.o.d -o CMakeFiles/power_rune_tracker_demo.dir/src/CubeRotationCalculator.cpp.o -c /home/huhu233/rm2027/Power_Rune_Auto_Aim/src/CubeRotationCalculator.cpp
+CMakeFiles/power_rune_tracker_demo.dir/src/TargetPositionCalculator.cpp.o: CMakeFiles/power_rune_tracker_demo.dir/flags.make
+CMakeFiles/power_rune_tracker_demo.dir/src/TargetPositionCalculator.cpp.o: ../src/TargetPositionCalculator.cpp
+CMakeFiles/power_rune_tracker_demo.dir/src/TargetPositionCalculator.cpp.o: CMakeFiles/power_rune_tracker_demo.dir/compiler_depend.ts
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/huhu233/rm2027/Power_Rune_Auto_Aim/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_12) "Building CXX object CMakeFiles/power_rune_tracker_demo.dir/src/TargetPositionCalculator.cpp.o"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/power_rune_tracker_demo.dir/src/TargetPositionCalculator.cpp.o -MF CMakeFiles/power_rune_tracker_demo.dir/src/TargetPositionCalculator.cpp.o.d -o CMakeFiles/power_rune_tracker_demo.dir/src/TargetPositionCalculator.cpp.o -c /home/huhu233/rm2027/Power_Rune_Auto_Aim/src/TargetPositionCalculator.cpp
 
-CMakeFiles/power_rune_tracker_demo.dir/src/CubeRotationCalculator.cpp.i: cmake_force
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green "Preprocessing CXX source to CMakeFiles/power_rune_tracker_demo.dir/src/CubeRotationCalculator.cpp.i"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /home/huhu233/rm2027/Power_Rune_Auto_Aim/src/CubeRotationCalculator.cpp > CMakeFiles/power_rune_tracker_demo.dir/src/CubeRotationCalculator.cpp.i
+CMakeFiles/power_rune_tracker_demo.dir/src/TargetPositionCalculator.cpp.i: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green "Preprocessing CXX source to CMakeFiles/power_rune_tracker_demo.dir/src/TargetPositionCalculator.cpp.i"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /home/huhu233/rm2027/Power_Rune_Auto_Aim/src/TargetPositionCalculator.cpp > CMakeFiles/power_rune_tracker_demo.dir/src/TargetPositionCalculator.cpp.i
 
-CMakeFiles/power_rune_tracker_demo.dir/src/CubeRotationCalculator.cpp.s: cmake_force
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green "Compiling CXX source to assembly CMakeFiles/power_rune_tracker_demo.dir/src/CubeRotationCalculator.cpp.s"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /home/huhu233/rm2027/Power_Rune_Auto_Aim/src/CubeRotationCalculator.cpp -o CMakeFiles/power_rune_tracker_demo.dir/src/CubeRotationCalculator.cpp.s
+CMakeFiles/power_rune_tracker_demo.dir/src/TargetPositionCalculator.cpp.s: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green "Compiling CXX source to assembly CMakeFiles/power_rune_tracker_demo.dir/src/TargetPositionCalculator.cpp.s"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /home/huhu233/rm2027/Power_Rune_Auto_Aim/src/TargetPositionCalculator.cpp -o CMakeFiles/power_rune_tracker_demo.dir/src/TargetPositionCalculator.cpp.s
 
 # Object files for target power_rune_tracker_demo
 power_rune_tracker_demo_OBJECTS = \
@@ -250,7 +250,7 @@ power_rune_tracker_demo_OBJECTS = \
 "CMakeFiles/power_rune_tracker_demo.dir/src/CoordinateTransform.cpp.o" \
 "CMakeFiles/power_rune_tracker_demo.dir/src/YAxisFilter.cpp.o" \
 "CMakeFiles/power_rune_tracker_demo.dir/src/FrameRateCounter.cpp.o" \
-"CMakeFiles/power_rune_tracker_demo.dir/src/CubeRotationCalculator.cpp.o"
+"CMakeFiles/power_rune_tracker_demo.dir/src/TargetPositionCalculator.cpp.o"
 
 # External object files for target power_rune_tracker_demo
 power_rune_tracker_demo_EXTERNAL_OBJECTS =
@@ -266,7 +266,7 @@ power_rune_tracker_demo: CMakeFiles/power_rune_tracker_demo.dir/src/VideoInputMo
 power_rune_tracker_demo: CMakeFiles/power_rune_tracker_demo.dir/src/CoordinateTransform.cpp.o
 power_rune_tracker_demo: CMakeFiles/power_rune_tracker_demo.dir/src/YAxisFilter.cpp.o
 power_rune_tracker_demo: CMakeFiles/power_rune_tracker_demo.dir/src/FrameRateCounter.cpp.o
-power_rune_tracker_demo: CMakeFiles/power_rune_tracker_demo.dir/src/CubeRotationCalculator.cpp.o
+power_rune_tracker_demo: CMakeFiles/power_rune_tracker_demo.dir/src/TargetPositionCalculator.cpp.o
 power_rune_tracker_demo: CMakeFiles/power_rune_tracker_demo.dir/build.make
 power_rune_tracker_demo: /usr/lib/x86_64-linux-gnu/libopencv_stitching.so.4.5.4d
 power_rune_tracker_demo: /usr/lib/x86_64-linux-gnu/libopencv_alphamat.so.4.5.4d

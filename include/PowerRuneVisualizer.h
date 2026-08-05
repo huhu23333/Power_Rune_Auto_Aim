@@ -56,9 +56,9 @@ struct VisualizationData {
         std::pair<cv::Vec3f, cv::Mat> predictor_prediction;
     } roll_predictor;
 
-    // ---- 方块旋转可视化点(由CubeRotationCalculator计算) ----
-    std::vector<cv::Vec3f> filtered_cube_points;   // 滤波位姿下的方块世界坐标(黄色)
-    std::vector<cv::Vec3f> predictor_cube_points;  // 预测位姿下的方块世界坐标(天蓝)
+    // ---- 目标位置可视化点(由CubeRotationCalculator计算) ----
+    std::vector<cv::Vec3f> filtered_cube_points;   // 滤波位姿下的目标位置世界坐标(黄色)
+    std::vector<cv::Vec3f> predictor_cube_points;  // 预测位姿下的目标位置世界坐标(天蓝)
 };
 
 /**

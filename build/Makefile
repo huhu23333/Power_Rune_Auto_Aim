@@ -153,30 +153,6 @@ src/CoordinateTransform.cpp.s:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/power_rune_tracker_demo.dir/build.make CMakeFiles/power_rune_tracker_demo.dir/src/CoordinateTransform.cpp.s
 .PHONY : src/CoordinateTransform.cpp.s
 
-src/CubeRotationCalculator.o: src/CubeRotationCalculator.cpp.o
-.PHONY : src/CubeRotationCalculator.o
-
-# target to build an object file
-src/CubeRotationCalculator.cpp.o:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/power_rune_tracker_demo.dir/build.make CMakeFiles/power_rune_tracker_demo.dir/src/CubeRotationCalculator.cpp.o
-.PHONY : src/CubeRotationCalculator.cpp.o
-
-src/CubeRotationCalculator.i: src/CubeRotationCalculator.cpp.i
-.PHONY : src/CubeRotationCalculator.i
-
-# target to preprocess a source file
-src/CubeRotationCalculator.cpp.i:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/power_rune_tracker_demo.dir/build.make CMakeFiles/power_rune_tracker_demo.dir/src/CubeRotationCalculator.cpp.i
-.PHONY : src/CubeRotationCalculator.cpp.i
-
-src/CubeRotationCalculator.s: src/CubeRotationCalculator.cpp.s
-.PHONY : src/CubeRotationCalculator.s
-
-# target to generate assembly for a file
-src/CubeRotationCalculator.cpp.s:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/power_rune_tracker_demo.dir/build.make CMakeFiles/power_rune_tracker_demo.dir/src/CubeRotationCalculator.cpp.s
-.PHONY : src/CubeRotationCalculator.cpp.s
-
 src/FrameRateCounter.o: src/FrameRateCounter.cpp.o
 .PHONY : src/FrameRateCounter.o
 
@@ -321,6 +297,30 @@ src/RollPredictor.cpp.s:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/power_rune_tracker_demo.dir/build.make CMakeFiles/power_rune_tracker_demo.dir/src/RollPredictor.cpp.s
 .PHONY : src/RollPredictor.cpp.s
 
+src/TargetPositionCalculator.o: src/TargetPositionCalculator.cpp.o
+.PHONY : src/TargetPositionCalculator.o
+
+# target to build an object file
+src/TargetPositionCalculator.cpp.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/power_rune_tracker_demo.dir/build.make CMakeFiles/power_rune_tracker_demo.dir/src/TargetPositionCalculator.cpp.o
+.PHONY : src/TargetPositionCalculator.cpp.o
+
+src/TargetPositionCalculator.i: src/TargetPositionCalculator.cpp.i
+.PHONY : src/TargetPositionCalculator.i
+
+# target to preprocess a source file
+src/TargetPositionCalculator.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/power_rune_tracker_demo.dir/build.make CMakeFiles/power_rune_tracker_demo.dir/src/TargetPositionCalculator.cpp.i
+.PHONY : src/TargetPositionCalculator.cpp.i
+
+src/TargetPositionCalculator.s: src/TargetPositionCalculator.cpp.s
+.PHONY : src/TargetPositionCalculator.s
+
+# target to generate assembly for a file
+src/TargetPositionCalculator.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/power_rune_tracker_demo.dir/build.make CMakeFiles/power_rune_tracker_demo.dir/src/TargetPositionCalculator.cpp.s
+.PHONY : src/TargetPositionCalculator.cpp.s
+
 src/VideoInputMode.o: src/VideoInputMode.cpp.o
 .PHONY : src/VideoInputMode.o
 
@@ -429,9 +429,6 @@ help:
 	@echo "... src/CoordinateTransform.o"
 	@echo "... src/CoordinateTransform.i"
 	@echo "... src/CoordinateTransform.s"
-	@echo "... src/CubeRotationCalculator.o"
-	@echo "... src/CubeRotationCalculator.i"
-	@echo "... src/CubeRotationCalculator.s"
 	@echo "... src/FrameRateCounter.o"
 	@echo "... src/FrameRateCounter.i"
 	@echo "... src/FrameRateCounter.s"
@@ -450,6 +447,9 @@ help:
 	@echo "... src/RollPredictor.o"
 	@echo "... src/RollPredictor.i"
 	@echo "... src/RollPredictor.s"
+	@echo "... src/TargetPositionCalculator.o"
+	@echo "... src/TargetPositionCalculator.i"
+	@echo "... src/TargetPositionCalculator.s"
 	@echo "... src/VideoInputMode.o"
 	@echo "... src/VideoInputMode.i"
 	@echo "... src/VideoInputMode.s"
