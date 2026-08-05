@@ -35,7 +35,7 @@ public:
      * @brief Returns the recommended inter-frame delay in milliseconds
      *        (0 = no artificial delay).
      */
-    virtual int getFrameDelay() const = 0;
+    virtual float getFrameDelay() const = 0;
 };
 
 #endif // IINPUTMODE_H

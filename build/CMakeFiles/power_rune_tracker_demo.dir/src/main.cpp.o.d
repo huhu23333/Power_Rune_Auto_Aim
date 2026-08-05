@@ -1,6 +1,7 @@
 CMakeFiles/power_rune_tracker_demo.dir/src/main.cpp.o: \
  /home/huhu233/rm2027/Power_Rune_Auto_Aim/src/main.cpp \
  /usr/include/stdc-predef.h \
+ /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/PowerRunePipeline.h \
  /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/YoloPoseInfer.h \
  /usr/include/opencv4/opencv2/opencv.hpp \
  /usr/include/opencv4/opencv2/opencv_modules.hpp \
@@ -440,8 +441,6 @@ CMakeFiles/power_rune_tracker_demo.dir/src/main.cpp.o: \
  /usr/include/openvino/runtime/properties.hpp \
  /usr/include/openvino/runtime/remote_context.hpp \
  /usr/include/openvino/runtime/remote_tensor.hpp \
- /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/PowerRunePipeline.h \
- /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/YoloPoseInfer.h \
  /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/PowerRunePoseSolver.h \
  /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/CoordinateTransform.h \
  /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/YAxisFilter.h \
@@ -622,4 +621,5 @@ CMakeFiles/power_rune_tracker_demo.dir/src/main.cpp.o: \
  /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/IInputMode.h \
  /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/InteractiveInputMode.h \
  /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/IInputMode.h \
- /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/VideoInputMode.h
+ /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/VideoInputMode.h \
+ /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/FrameRateCounter.h

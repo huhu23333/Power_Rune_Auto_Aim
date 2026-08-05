@@ -118,7 +118,7 @@ public:
      * @param max_queue_size   各阶段间缓冲队列最大长度 (a)，默认10
      * @param max_delay_seconds 提取帧的最大延迟秒数 (b)，默认0.3
      */
-    PowerRunePipeline(int max_queue_size = 10, float max_delay_seconds = 0.1f);
+    PowerRunePipeline(int max_queue_size = 10, float max_delay_seconds = 0.2f);
     ~PowerRunePipeline();
 
     /**

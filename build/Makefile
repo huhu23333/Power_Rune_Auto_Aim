@@ -153,6 +153,30 @@ src/CoordinateTransform.cpp.s:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/power_rune_tracker_demo.dir/build.make CMakeFiles/power_rune_tracker_demo.dir/src/CoordinateTransform.cpp.s
 .PHONY : src/CoordinateTransform.cpp.s
 
+src/FrameRateCounter.o: src/FrameRateCounter.cpp.o
+.PHONY : src/FrameRateCounter.o
+
+# target to build an object file
+src/FrameRateCounter.cpp.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/power_rune_tracker_demo.dir/build.make CMakeFiles/power_rune_tracker_demo.dir/src/FrameRateCounter.cpp.o
+.PHONY : src/FrameRateCounter.cpp.o
+
+src/FrameRateCounter.i: src/FrameRateCounter.cpp.i
+.PHONY : src/FrameRateCounter.i
+
+# target to preprocess a source file
+src/FrameRateCounter.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/power_rune_tracker_demo.dir/build.make CMakeFiles/power_rune_tracker_demo.dir/src/FrameRateCounter.cpp.i
+.PHONY : src/FrameRateCounter.cpp.i
+
+src/FrameRateCounter.s: src/FrameRateCounter.cpp.s
+.PHONY : src/FrameRateCounter.s
+
+# target to generate assembly for a file
+src/FrameRateCounter.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/power_rune_tracker_demo.dir/build.make CMakeFiles/power_rune_tracker_demo.dir/src/FrameRateCounter.cpp.s
+.PHONY : src/FrameRateCounter.cpp.s
+
 src/InteractiveInputMode.o: src/InteractiveInputMode.cpp.o
 .PHONY : src/InteractiveInputMode.o
 
@@ -381,6 +405,9 @@ help:
 	@echo "... src/CoordinateTransform.o"
 	@echo "... src/CoordinateTransform.i"
 	@echo "... src/CoordinateTransform.s"
+	@echo "... src/FrameRateCounter.o"
+	@echo "... src/FrameRateCounter.i"
+	@echo "... src/FrameRateCounter.s"
 	@echo "... src/InteractiveInputMode.o"
 	@echo "... src/InteractiveInputMode.i"
 	@echo "... src/InteractiveInputMode.s"

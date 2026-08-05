@@ -32,6 +32,7 @@ set(SOURCES
     src/VideoInputMode.cpp
     src/CoordinateTransform.cpp
     src/YAxisFilter.cpp
+    src/FrameRateCounter.cpp
 )
 
 add_executable(power_rune_tracker_demo ${SOURCES})

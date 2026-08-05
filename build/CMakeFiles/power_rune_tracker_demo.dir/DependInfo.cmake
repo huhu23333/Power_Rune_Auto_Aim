@@ -9,6 +9,7 @@ set(CMAKE_DEPENDS_LANGUAGES
 # The set of dependency files which are needed:
 set(CMAKE_DEPENDS_DEPENDENCY_FILES
   "/home/huhu233/rm2027/Power_Rune_Auto_Aim/src/CoordinateTransform.cpp" "CMakeFiles/power_rune_tracker_demo.dir/src/CoordinateTransform.cpp.o" "gcc" "CMakeFiles/power_rune_tracker_demo.dir/src/CoordinateTransform.cpp.o.d"
+  "/home/huhu233/rm2027/Power_Rune_Auto_Aim/src/FrameRateCounter.cpp" "CMakeFiles/power_rune_tracker_demo.dir/src/FrameRateCounter.cpp.o" "gcc" "CMakeFiles/power_rune_tracker_demo.dir/src/FrameRateCounter.cpp.o.d"
   "/home/huhu233/rm2027/Power_Rune_Auto_Aim/src/InteractiveInputMode.cpp" "CMakeFiles/power_rune_tracker_demo.dir/src/InteractiveInputMode.cpp.o" "gcc" "CMakeFiles/power_rune_tracker_demo.dir/src/InteractiveInputMode.cpp.o.d"
   "/home/huhu233/rm2027/Power_Rune_Auto_Aim/src/PowerRunePipeline.cpp" "CMakeFiles/power_rune_tracker_demo.dir/src/PowerRunePipeline.cpp.o" "gcc" "CMakeFiles/power_rune_tracker_demo.dir/src/PowerRunePipeline.cpp.o.d"
   "/home/huhu233/rm2027/Power_Rune_Auto_Aim/src/PowerRunePoseSolver.cpp" "CMakeFiles/power_rune_tracker_demo.dir/src/PowerRunePoseSolver.cpp.o" "gcc" "CMakeFiles/power_rune_tracker_demo.dir/src/PowerRunePoseSolver.cpp.o.d"

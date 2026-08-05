@@ -22,7 +22,7 @@ public:
     bool getNextFrame(cv::Mat& frame,
                       std::chrono::steady_clock::time_point& timestamp) override;
     std::string getName() const override { return "Video"; }
-    int getFrameDelay() const override { return fps_ > 0 ? static_cast<int>(1000.0 / fps_) : 30; }
+    float getFrameDelay() const override { return fps_ > 0 ? 1.0f / fps_ : 0.033f; }
 
 private:
     cv::VideoCapture cap_;

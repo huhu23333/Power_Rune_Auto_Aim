@@ -19,7 +19,7 @@ public:
     bool getNextFrame(cv::Mat& frame,
                       std::chrono::steady_clock::time_point& timestamp) override;
     std::string getName() const override { return "Interactive"; }
-    int getFrameDelay() const override { return 0; }  // no artificial delay
+    float getFrameDelay() const override { return 0.0f; }  // no artificial delay
 
 private:
     std::string stripQuotes(const std::string& s);

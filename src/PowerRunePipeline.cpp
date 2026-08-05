@@ -165,7 +165,7 @@ void PowerRunePipeline::Stage3::run()
             d->stage3.jump_a         = y_axis_filter.getJumpA();
             d->stage3.flip           = y_axis_filter.getFlip();
             d->stage3.filtered_pos   = y_axis_filter.getPosition();
-            d->stage3.filtered_R     = y_axis_filter.getRotation(false);
+            d->stage3.filtered_R     = y_axis_filter.getRotation(true);
             d->stage3.predicted_R    = y_axis_filter.predictRotation(0.3f, true);
 
             if (d->stage3.filtered_omega > 0.0f) {

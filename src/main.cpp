@@ -1,8 +1,8 @@
-#include "YoloPoseInfer.h"
 #include "PowerRunePipeline.h"
 #include "IInputMode.h"
 #include "InteractiveInputMode.h"
 #include "VideoInputMode.h"
+#include "FrameRateCounter.h"
 
 #include <opencv2/opencv.hpp>
 #include <openvino/openvino.hpp>
@@ -78,6 +78,8 @@ int main(int argc, char** argv) {
     // 4. 输入线程：从 input_mode 取帧，送入流水线
     std::thread input_thread([&]() {
         while (!t2_done.load(std::memory_order_acquire)) {
+            TimePoint time_for_delay = std::chrono::steady_clock::now();
+
             cv::Mat frame;
             TimePoint frame_timestamp;
             if (!input_mode->getNextFrame(frame, frame_timestamp)) break;
@@ -93,15 +95,18 @@ int main(int argc, char** argv) {
             tracker.addFrame(std::move(frame), frame_timestamp);
 
             // 等待指定延迟
-            int delay = input_mode->getFrameDelay();
-            if (delay > 0) {
-                std::this_thread::sleep_for(std::chrono::milliseconds(delay));
+            double delay_s = input_mode->getFrameDelay() - 
+                std::chrono::duration<double>(std::chrono::steady_clock::now() - time_for_delay).count();
+            int delay_us = static_cast<int>(delay_s * 1e6);
+            if (delay_us > 0) {
+                std::this_thread::sleep_for(std::chrono::microseconds(delay_us));
             }
         }
         t1_done.store(true, std::memory_order_release);
     });
 
     // 5. 处理/显示线程
+    FrameRateCounter fps_counter_;
     std::thread process_thread([&]() {
         PowerRunePipeline::ProcessResult last_result;
 
@@ -118,6 +123,11 @@ int main(int argc, char** argv) {
                 single_image_mode ? 
                     timestamp + std::chrono::steady_clock::duration((uint64_t)1e12) : 
                     timestamp);
+
+            // 统计输出帧率
+            if (result.valid) {
+                fps_counter_.tick();
+            }
 
             if (!last_result.valid) {
                 // 第一次读取到 valid 数据：保存到 last_result 并将其设为 valid
@@ -144,13 +154,15 @@ int main(int argc, char** argv) {
             // 绘制 info
             size_t detection_count = last_result.valid_data.detection_count;
             std::string info;
-            info = cv::format("Detections: %zu | Mode: %s | Q[in:%d i0:%d i1:%d i2:%d out:%d]",
+            info = cv::format("Detections: %zu | Mode: %s | Q[in:%d i0:%d i1:%d i2:%d out:%d] | %.2f fps",
                             detection_count, input_mode->getName().c_str(),
                             last_result.always_valid_data.queue_input,
                             last_result.always_valid_data.queue_inter0,
                             last_result.always_valid_data.queue_inter1,
                             last_result.always_valid_data.queue_inter2,
-                            last_result.always_valid_data.queue_output);
+                            last_result.always_valid_data.queue_output,
+                            fps_counter_.fps()
+                        );
             putText(display_copy, info, cv::Point(10, 30),
                     cv::FONT_HERSHEY_SIMPLEX, 0.6, cv::Scalar(0, 255, 0), 2);
 
