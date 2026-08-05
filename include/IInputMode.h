@@ -32,10 +32,10 @@ public:
     virtual std::string getName() const = 0;
 
     /**
-     * @brief Returns the recommended waitKey delay in milliseconds
-     *        between frames (0 = wait indefinitely).
+     * @brief Returns the recommended inter-frame delay in milliseconds
+     *        (0 = no artificial delay).
      */
-    virtual int getWaitKeyDelay() const = 0;
+    virtual int getFrameDelay() const = 0;
 };
 
 #endif // IINPUTMODE_H
