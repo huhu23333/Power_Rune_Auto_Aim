@@ -5,6 +5,7 @@
 #include <chrono>
 #include <vector>
 #include <utility>
+#include <opencv2/opencv.hpp>
 
 /**
  * @brief 基于历史 roll 角数据的预测器，用于预测未来绕物体 Y 轴的旋转角度。
@@ -34,7 +35,9 @@ public:
      * @param timestamp  当前帧的时间戳
      */
     void update(float roll_raw,
-                const std::chrono::steady_clock::time_point& timestamp);
+                const std::chrono::steady_clock::time_point& timestamp,
+                cv::Vec3f posi,
+                cv::Mat y_axis_R);
 
     /**
      * @brief 无观测数据时的特殊更新：仅根据时间推移移动 o_t，不重新拟合。
@@ -48,7 +51,10 @@ public:
      * @param delta_t  预测时间（秒），> 0 表示向未来预测
      * @return 预测的连续 roll 值，若拟合无效则返回 0.0f
      */
-    float predict(float delta_t) const;
+    float predict_roll(float delta_t) const;
+
+    std::pair<cv::Vec3f, cv::Mat> predict_posi_and_R(float delta_t) const;
+
 
     /**
      * @brief 重置预测器，清空队列和拟合状态。
@@ -142,6 +148,11 @@ private:
 
     // 最新时间戳（两种 update 均更新，用于可视化计算 t=0 参考点）
     std::chrono::steady_clock::time_point latest_timestamp_;
+
+    // 自旋轴朝向旋转矩阵
+    cv::Mat y_axis_R_;
+    // 中心位置
+    cv::Vec3f posi_;
 
     /**
      * @brief 将内部状态重置为初始值（由构造函数和 reset() 共用）

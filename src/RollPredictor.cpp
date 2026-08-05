@@ -1,4 +1,5 @@
 #include "RollPredictor.h"
+#include "CoordinateTransform.h"
 #include <cmath>
 #include <algorithm>
 #include <limits>
@@ -24,6 +25,8 @@ void RollPredictor::resetState()
     jump_count_          = 0;
     last_update_timestamp_ = std::chrono::steady_clock::time_point();
     latest_timestamp_     = std::chrono::steady_clock::time_point();
+    posi_ = cv::Vec3f();
+    y_axis_R_ = cv::Mat();
 }
 
 void RollPredictor::reset()
@@ -35,8 +38,13 @@ void RollPredictor::reset()
 }
 
 void RollPredictor::update(float roll_raw,
-                           const std::chrono::steady_clock::time_point& timestamp)
+                           const std::chrono::steady_clock::time_point& timestamp,
+                           cv::Vec3f posi,
+                           cv::Mat y_axis_R)
 {
+    posi_ = posi;
+    y_axis_R_ = y_axis_R;
+
     // 应用方向符号：反转时将 roll 取负，使拟合模型保持一致
     float signed_roll = roll_raw * static_cast<float>(direction_);
 
@@ -115,7 +123,7 @@ void RollPredictor::updateWithoutData(
     latest_timestamp_      = timestamp;
 }
 
-float RollPredictor::predict(float delta_t) const
+float RollPredictor::predict_roll(float delta_t) const
 {
     if (!fit_valid_) {
         return 0.0f;
@@ -128,6 +136,17 @@ float RollPredictor::predict(float delta_t) const
     float cos_term = -a_fitted_ / omega_fitted_ * std::cos(omega_fitted_ * tau);
     float linear_term = (2.090f - a_fitted_) * tau;
     return (cos_term + linear_term) * static_cast<float>(direction_);
+}
+
+std::pair<cv::Vec3f, cv::Mat> RollPredictor::predict_posi_and_R(float delta_t) const
+{
+    if (!fit_valid_) {
+        return {cv::Vec3f(0.0f, 0.0f, 0.0f), cv::Mat::eye(3, 3, CV_32FC1)};
+    }
+    return {
+        posi_,
+        y_axis_R_ * CoordinateTransform::eulerToRotationMatrix({0.0f, 0.0f, predict_roll(delta_t)})
+    };
 }
 
 void RollPredictor::getVisualizationPoints(
@@ -159,7 +178,7 @@ void RollPredictor::getVisualizationPoints(
 
     for (int i = 0; i < num_samples; ++i) {
         float t = t_min + step * static_cast<float>(i);
-        float r = predict(t);
+        float r = predict_roll(t);
         fitted_curve.emplace_back(t, r);
     }
 }

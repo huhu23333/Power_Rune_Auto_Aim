@@ -42,7 +42,7 @@ void PowerRuneVisualizer::render(Mat& image,
                                   const CoordinateTransform& coordinate_transform,
                                   const PowerRunePoseSolver& pose_solver) const {
     // 1. 绘制检测框
-    drawDetections(image, data.detection.detections);
+    // drawDetections(image, data.detection.detections);
 
     // 2. 绘制世界坐标和欧拉角文字
     string label = format("%.3f   %.3f   %.3f", data.raw_pose.world_pos[0], data.raw_pose.world_pos[1], data.raw_pose.world_pos[2]);
@@ -166,28 +166,40 @@ void PowerRuneVisualizer::render(Mat& image,
         );
     }
 
-    // 5. 绘制预测位姿：白色五边形(不绘制) + CMY 三轴(细线)
-    if (!data.filtered_pose.predicted_R.empty()) {
-        drawPoseAxes(
-            image, data.filtered_pose.filtered_pos, data.filtered_pose.predicted_R,
-            COLOR_WHITE, 0,                             // 白色五边形, 线宽0(不绘制)
-            {Scalar(0, 255, 255),
-             Scalar(255, 0, 255),
-             Scalar(255, 255, 0)}, 2,                    // CMY 三轴, 线宽2
-            COLOR_WHITE, 0,                               // 白色中心点, 半径0(不绘制)
-            coordinate_transform, pose_solver
-        );
-    }
+    // // 5. 绘制预测位姿：白色五边形(不绘制) + CMY 三轴(细线)
+    // if (!data.filtered_pose.filter_predicted_R.empty()) {
+    //     drawPoseAxes(
+    //         image, data.filtered_pose.filtered_pos, data.filtered_pose.filter_predicted_R,
+    //         COLOR_WHITE, 0,                             // 白色五边形, 线宽0(不绘制)
+    //         {Scalar(0, 255, 255),
+    //          Scalar(255, 0, 255),
+    //          Scalar(255, 255, 0)}, 2,                    // CMY 三轴, 线宽2
+    //         COLOR_WHITE, 0,                               // 白色中心点, 半径0(不绘制)
+    //         coordinate_transform, pose_solver
+    //     );
+    // }
 
-    // 6. 绘制滤波前的原始位姿：灰色五边形 + RGB 三轴(细线)
-    if (!data.raw_pose.world_rot_mat.empty()) {
+    // // 6. 绘制滤波前的原始位姿：灰色五边形 + RGB 三轴(细线)
+    // if (!data.raw_pose.world_rot_mat.empty()) {
+    //     drawPoseAxes(
+    //         image, data.raw_pose.world_pos, data.raw_pose.world_rot_mat,
+    //         COLOR_GRAY, 2,                               // 灰色五边形, 线宽2
+    //         {Scalar(255, 0, 0),
+    //             Scalar(0, 255, 0),
+    //             Scalar(0, 0, 255)}, 2,                      // RGB 三轴, 线宽2
+    //         COLOR_GRAY, 5,                                // 灰色中心点, 半径5
+    //         coordinate_transform, pose_solver
+    //     );
+    // }
+
+    if (data.roll_predictor.fit_valid) {
         drawPoseAxes(
-            image, data.raw_pose.world_pos, data.raw_pose.world_rot_mat,
-            COLOR_GRAY, 2,                               // 灰色五边形, 线宽2
-            {Scalar(255, 0, 0),
-                Scalar(0, 255, 0),
-                Scalar(0, 0, 255)}, 2,                      // RGB 三轴, 线宽2
-            COLOR_GRAY, 5,                                // 灰色中心点, 半径5
+            image, data.roll_predictor.predictor_prediction.first, data.roll_predictor.predictor_prediction.second,
+            Scalar(0, 255, 0), 2,                           // 绿色五边形, 线宽2
+            {Scalar(255, 127, 127),
+                Scalar(127, 255, 127),
+                Scalar(127, 127, 255)}, 2,                      // 低饱和度高亮度 RGB 三轴, 线宽2
+            COLOR_GRAY, 0,                                // 不画中心点
             coordinate_transform, pose_solver
         );
     }

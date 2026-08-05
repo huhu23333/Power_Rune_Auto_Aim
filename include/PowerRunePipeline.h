@@ -60,7 +60,7 @@ struct PipelineData {
         bool  flip            = false;
         cv::Vec3f filtered_pos   = cv::Vec3f(0, 0, 0);
         cv::Mat   filtered_R;
-        cv::Mat   predicted_R;
+        cv::Mat   filter_predicted_R;
         float filtered_euler_roll = 0.0f;
         float angular_velocity    = 0.0f;
         bool  fit_valid    = false;
@@ -70,6 +70,7 @@ struct PipelineData {
         int   direction    = 1;
         std::vector<std::pair<float, float>> fitted_curve;
         std::vector<std::pair<float, float>> raw_points;
+        std::pair<cv::Vec3f, cv::Mat> predictor_prediction;
     } stage3;
 
     // ==================== 阶段4：可视化绘制输出 ====================

@@ -38,7 +38,7 @@ struct VisualizationData {
         bool  flip            = false;
         cv::Vec3f filtered_pos;
         cv::Mat   filtered_R;
-        cv::Mat predicted_R;
+        cv::Mat filter_predicted_R;
     } filtered_pose;
 
     // ---- Roll 预测器数据(来自RollPredictor) ----
@@ -52,6 +52,7 @@ struct VisualizationData {
         // 可视化曲线数据
         std::vector<std::pair<float, float>> fitted_curve;
         std::vector<std::pair<float, float>> raw_points;
+        std::pair<cv::Vec3f, cv::Mat> predictor_prediction;
     } roll_predictor;
 };
 

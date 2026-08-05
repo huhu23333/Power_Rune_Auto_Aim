@@ -166,7 +166,7 @@ void PowerRunePipeline::Stage3::run()
             d->stage3.flip           = y_axis_filter.getFlip();
             d->stage3.filtered_pos   = y_axis_filter.getPosition();
             d->stage3.filtered_R     = y_axis_filter.getRotation(true);
-            d->stage3.predicted_R    = y_axis_filter.predictRotation(0.3f, true);
+            d->stage3.filter_predicted_R    = y_axis_filter.predictRotation(0.3f, true);
 
             if (d->stage3.filtered_omega > 0.0f) {
                 roll_predictor.setDirection(1);
@@ -174,10 +174,12 @@ void PowerRunePipeline::Stage3::run()
                 roll_predictor.setDirection(-1);
             }
 
+            cv::Vec3f filtered_posi = y_axis_filter.getPosition();
             cv::Vec3f filtered_euler = CoordinateTransform::rotationMatrixToEuler(
                 y_axis_filter.getRotation(true));
             d->stage3.filtered_euler_roll = filtered_euler[2];
-            roll_predictor.update(filtered_euler[2], d->initial.frame_timestamp);
+            cv::Mat filtered_y_axis_R = CoordinateTransform::eulerToRotationMatrix(filtered_euler[0], filtered_euler[1], 0.0f);
+            roll_predictor.update(filtered_euler[2], d->initial.frame_timestamp, filtered_posi, filtered_y_axis_R);
         } else {
             float time_since_valid = std::chrono::duration<float>(
                 d->initial.frame_timestamp - last_valid_timestamp).count();
@@ -199,6 +201,7 @@ void PowerRunePipeline::Stage3::run()
             roll_predictor.getVisualizationPoints(
                 d->stage3.fitted_curve,
                 d->stage3.raw_points);
+            d->stage3.predictor_prediction = roll_predictor.predict_posi_and_R(0.3f);
         }
 
         idle.store(true);
@@ -256,7 +259,7 @@ void PowerRunePipeline::Stage4::run()
         vis_data.filtered_pose.flip           = d->stage3.flip;
         vis_data.filtered_pose.filtered_pos   = d->stage3.filtered_pos;
         vis_data.filtered_pose.filtered_R     = d->stage3.filtered_R;
-        vis_data.filtered_pose.predicted_R    = d->stage3.predicted_R;
+        vis_data.filtered_pose.filter_predicted_R    = d->stage3.filter_predicted_R;
 
         vis_data.roll_predictor.fit_valid    = d->stage3.fit_valid;
         vis_data.roll_predictor.a_fitted     = d->stage3.a_fitted;
@@ -265,6 +268,7 @@ void PowerRunePipeline::Stage4::run()
         vis_data.roll_predictor.direction    = d->stage3.direction;
         vis_data.roll_predictor.fitted_curve = d->stage3.fitted_curve;
         vis_data.roll_predictor.raw_points   = d->stage3.raw_points;
+        vis_data.roll_predictor.predictor_prediction = d->stage3.predictor_prediction;
 
         cv::Mat display = d->initial.frame.clone();
         visualizer.render(display, vis_data,
