@@ -271,7 +271,7 @@ void PowerRuneTracker::Stage4::run()
             coord_transform,
             pose_solver);
 
-        d->stage4.display = display;
+        d->stage4.display = std::move(display);
         d->stage4.detection_count = d->stage1.detections.size();
 
         idle.store(true);
@@ -380,6 +380,19 @@ void PowerRuneTracker::schedulerLoop()
             }
         }
 
+        // 将各队列长度写入原子变量（在 sleep 前）
+        {
+            std::lock_guard<std::mutex> lk(input_mtx_);
+            queue_sizes_[0].store(static_cast<int>(input_queue_.size()));
+        }
+        queue_sizes_[1].store(static_cast<int>(inter_queues_[0].size()));
+        queue_sizes_[2].store(static_cast<int>(inter_queues_[1].size()));
+        queue_sizes_[3].store(static_cast<int>(inter_queues_[2].size()));
+        {
+            std::lock_guard<std::mutex> lk(output_mtx_);
+            queue_sizes_[4].store(static_cast<int>(output_queue_.size()));
+        }
+
         // 避免忙等
         if (!any_work) {
             std::this_thread::sleep_for(std::chrono::microseconds(100));
@@ -467,12 +480,11 @@ PowerRuneTracker::~PowerRuneTracker()
 
 // ==================== 外部接口 ====================
 
-void PowerRuneTracker::addFrame(const cv::Mat& frame,
-                                const std::chrono::steady_clock::time_point& frame_timestamp,
-                                bool move_frame)
+void PowerRuneTracker::addFrame(cv::Mat frame,
+                                const std::chrono::steady_clock::time_point& frame_timestamp)
 {
     auto data = std::make_unique<PipelineData>();
-    data->initial.frame = move_frame ? std::move(frame) : frame.clone();
+    data->initial.frame = std::move(frame);
     data->initial.frame_timestamp = frame_timestamp;
     data->initial.cam_yaw   = 0.0f;
     data->initial.cam_pitch = 0.0f;
@@ -493,6 +505,13 @@ PowerRuneTracker::tryPopFrame(const std::chrono::steady_clock::time_point& times
 {
     ProcessResult result;
 
+    // 始终读取各队列长度原子变量
+    result.always_valid_data.queue_input  = queue_sizes_[0].load();
+    result.always_valid_data.queue_inter0 = queue_sizes_[1].load();
+    result.always_valid_data.queue_inter1 = queue_sizes_[2].load();
+    result.always_valid_data.queue_inter2 = queue_sizes_[3].load();
+    result.always_valid_data.queue_output = queue_sizes_[4].load();
+
     std::lock_guard<std::mutex> lock(output_mtx_);
     if (output_queue_.empty()) return result;
 
@@ -500,8 +519,8 @@ PowerRuneTracker::tryPopFrame(const std::chrono::steady_clock::time_point& times
     float diff = std::chrono::duration<float>(
         timestamp - front->initial.frame_timestamp).count();
     if (diff >= max_delay_seconds_) {
-        result.display = front->stage4.display;
-        result.detection_count = front->stage4.detection_count;
+        result.valid_data.display = std::move(front->stage4.display);
+        result.valid_data.detection_count = front->stage4.detection_count;
         result.valid = true;
         output_queue_.pop_front(); // unique_ptr 自动释放
     }

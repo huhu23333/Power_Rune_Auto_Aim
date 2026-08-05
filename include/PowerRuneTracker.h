@@ -89,9 +89,28 @@ class PowerRuneTracker {
 public:
     static constexpr int MAX_STAGE1_BATCH = 4;
 
-    struct ProcessResult {
+    /**
+     * @brief 始终有效的数据（不受 valid 控制）
+     */
+    struct AlwaysValidData {
+        int queue_input  = 0;
+        int queue_inter0 = 0;
+        int queue_inter1 = 0;
+        int queue_inter2 = 0;
+        int queue_output = 0;
+    };
+
+    /**
+     * @brief 受 valid 控制的数据
+     */
+    struct ValidData {
         cv::Mat display;
         size_t detection_count = 0;
+    };
+
+    struct ProcessResult {
+        ValidData valid_data;
+        AlwaysValidData always_valid_data;
         bool valid = false;
     };
 
@@ -106,9 +125,8 @@ public:
      * @brief 输入帧：构造 PipelineData 加入输入缓冲队列
      * @note 当队列长度 >= max_queue_size 时阻塞
      */
-    void addFrame(const cv::Mat& frame,
-                  const std::chrono::steady_clock::time_point& frame_timestamp,
-                  bool move_frame = false);
+    void addFrame(cv::Mat frame,
+                  const std::chrono::steady_clock::time_point& frame_timestamp);
 
     /**
      * @brief 提取到时帧：若输出队列队头时间戳与传入时间戳相差 >= max_delay_seconds 则返回
@@ -118,6 +136,7 @@ public:
 
 private:
     static constexpr int NUM_STAGES = 4;
+    static constexpr int NUM_QUEUES = NUM_STAGES + 1;  // 5个缓冲队列
 
     int max_queue_size_;
     float max_delay_seconds_;
@@ -141,6 +160,9 @@ private:
 
     // 阶段1批量处理中数据（持有所有权，阶段完成后移入 inter_queues_[0]）
     std::vector<std::unique_ptr<PipelineData>> stage1_batch_;
+
+    // ==================== 队列长度原子变量（调度器写入，tryPopFrame 读取） ====================
+    std::atomic<int> queue_sizes_[NUM_QUEUES];
 
     // ==================== 阶段1：推理 ====================
     struct Stage1 {

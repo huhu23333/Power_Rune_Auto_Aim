@@ -48,10 +48,10 @@ int main(int argc, char** argv) {
     PowerRuneTracker tracker;
 
     // 5. 统一主循环
-    cv::Mat frame;
     PowerRuneTracker::ProcessResult last_result;
 
     while (true) {
+        cv::Mat frame;
         std::chrono::steady_clock::time_point frame_timestamp;
         if (!input_mode->getNextFrame(frame, frame_timestamp)) break;
         if (frame.empty()) {
@@ -59,32 +59,31 @@ int main(int argc, char** argv) {
             continue;
         }
 
-        // 将帧送入流水线
-        tracker.addFrame(frame, frame_timestamp, true);
-        auto frame_size = frame.size;
+        // 将帧送入流水线，画面使用移动构造
+        tracker.addFrame(std::move(frame), frame_timestamp);
 
         // 轮询提取到时帧
         PowerRuneTracker::ProcessResult result = tracker.tryPopFrame(frame_timestamp);
 
         // 仅当有效时更新最后结果
         if (result.valid) {
-            last_result = result;
+            last_result = std::move(result);
         }
+
+        if (!last_result.valid) continue;
 
         // 显示
-        cv::Mat display;
-        size_t detection_count = 0;
-        if (last_result.valid && !last_result.display.empty()) {
-            display = last_result.display;
-            detection_count = last_result.detection_count;
-        } else {
-            display = frame.clone();
-            detection_count = 0;
-        }
+        size_t detection_count = last_result.valid_data.detection_count;
+        cv::Mat& display = last_result.valid_data.display;
 
         std::string info;
-        info = cv::format("Detections: %zu | Mode: %s",
-                        detection_count, input_mode->getName().c_str());
+        info = cv::format("Detections: %zu | Mode: %s | Q[in:%d i0:%d i1:%d i2:%d out:%d]",
+                        detection_count, input_mode->getName().c_str(),
+                        last_result.always_valid_data.queue_input,
+                        last_result.always_valid_data.queue_inter0,
+                        last_result.always_valid_data.queue_inter1,
+                        last_result.always_valid_data.queue_inter2,
+                        last_result.always_valid_data.queue_output);
         putText(display, info, cv::Point(10, 30), cv::FONT_HERSHEY_SIMPLEX, 0.6, cv::Scalar(0, 255, 0), 2);
 
         imshow("YOLO-pose Detection", display);
