@@ -16,12 +16,15 @@
 
 static void printUsage(const char* prog_name) {
     std::cout << "Usage:" << std::endl;
-    std::cout << "  " << prog_name << "                    Interactive mode (type image paths)" << std::endl;
-    std::cout << "  " << prog_name << " <video_file>        Video mode (loops automatically)" << std::endl;
-    std::cout << "  " << prog_name << " -h | --help         Show this help" << std::endl;
+    std::cout << "  " << prog_name << "                             Default video mode (demo video)" << std::endl;
+    std::cout << "  " << prog_name << " --video|-v <video_file>     Custom video mode" << std::endl;
+    std::cout << "  " << prog_name << " --interactive | -i          Interactive mode (type image paths)" << std::endl;
+    std::cout << "  " << prog_name << " -h | --help                 Show this help" << std::endl;
 }
 
 int main(int argc, char** argv) {
+    const std::string default_video = "./test_inputs/demo_video_20260804_231801.mkv";
+
     // --help / -h
     if (argc >= 2) {
         std::string arg1 = argv[1];
@@ -33,11 +36,27 @@ int main(int argc, char** argv) {
 
     // 1. 选择输入模式
     std::unique_ptr<IInputMode> input_mode;
+    bool single_image_mode = false;
     try {
         if (argc >= 2) {
-            input_mode = std::make_unique<VideoInputMode>(argv[1]);
+            std::string arg1 = argv[1];
+            if (arg1 == "--interactive" || arg1 == "-i") {
+                input_mode = std::make_unique<InteractiveInputMode>();
+                single_image_mode = true;
+            } else if (arg1 == "--video" || arg1 == "-v") {
+                if (argc < 3) {
+                    std::cerr << "[ERROR] --video requires a file path argument" << std::endl;
+                    printUsage(argv[0]);
+                    return 1;
+                }
+                input_mode = std::make_unique<VideoInputMode>(argv[2]);
+            } else {
+                std::cerr << "[ERROR] Unknown option: " << arg1 << std::endl;
+                printUsage(argv[0]);
+                return 1;
+            }
         } else {
-            input_mode = std::make_unique<InteractiveInputMode>();
+            input_mode = std::make_unique<VideoInputMode>(default_video);
         }
     } catch (const std::exception& ex) {
         std::cerr << "[ERROR] " << ex.what() << std::endl;
@@ -95,7 +114,10 @@ int main(int argc, char** argv) {
             }
 
             // 轮询提取到时帧
-            PowerRunePipeline::ProcessResult result = tracker.tryPopFrame(timestamp);
+            PowerRunePipeline::ProcessResult result = tracker.tryPopFrame(
+                single_image_mode ? 
+                    timestamp + std::chrono::steady_clock::duration((uint64_t)1e12) : 
+                    timestamp);
 
             if (!last_result.valid) {
                 // 第一次读取到 valid 数据：保存到 last_result 并将其设为 valid
