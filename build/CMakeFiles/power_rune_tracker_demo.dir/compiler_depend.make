@@ -2053,7 +2053,11 @@ CMakeFiles/power_rune_tracker_demo.dir/src/PowerRuneTracker.cpp.o: ../src/PowerR
   /usr/include/eigen3/Eigen/src/Geometry/Umeyama.h \
   /usr/include/eigen3/Eigen/src/Geometry/arch/Geometry_SIMD.h \
   ../include/RollPredictor.h \
-  ../include/PowerRuneVisualizer.h
+  ../include/PowerRuneVisualizer.h \
+  /usr/include/c++/11/thread \
+  /usr/include/c++/11/bits/std_thread.h \
+  /usr/include/c++/11/bits/this_thread_sleep.h \
+  /usr/include/c++/11/condition_variable
 
 CMakeFiles/power_rune_tracker_demo.dir/src/PowerRuneVisualizer.cpp.o: ../src/PowerRuneVisualizer.cpp \
   /usr/include/stdc-predef.h \
@@ -5252,6 +5256,10 @@ CMakeFiles/power_rune_tracker_demo.dir/src/main.cpp.o: ../src/main.cpp \
   /usr/include/eigen3/Eigen/src/Geometry/arch/Geometry_SIMD.h \
   ../include/RollPredictor.h \
   ../include/PowerRuneVisualizer.h \
+  /usr/include/c++/11/thread \
+  /usr/include/c++/11/bits/std_thread.h \
+  /usr/include/c++/11/bits/this_thread_sleep.h \
+  /usr/include/c++/11/condition_variable \
   ../include/IInputMode.h \
   ../include/InteractiveInputMode.h \
   ../include/IInputMode.h \
@@ -5269,8 +5277,6 @@ CMakeFiles/power_rune_tracker_demo.dir/src/main.cpp.o: ../src/main.cpp \
 /usr/include/ceres/version.h:
 
 /usr/include/ceres/solver.h:
-
-/usr/include/ceres/problem.h:
 
 /usr/include/ceres/ordered_groups.h:
 
@@ -5349,6 +5355,14 @@ CMakeFiles/power_rune_tracker_demo.dir/src/main.cpp.o: ../src/main.cpp \
 /usr/include/ceres/internal/fixed_array.h:
 
 ../src/RollPredictor.cpp:
+
+/usr/include/c++/11/condition_variable:
+
+/usr/include/c++/11/bits/this_thread_sleep.h:
+
+/usr/include/ceres/problem.h:
+
+/usr/include/c++/11/thread:
 
 ../include/PowerRuneVisualizer.h:
 
@@ -6679,6 +6693,8 @@ CMakeFiles/power_rune_tracker_demo.dir/src/main.cpp.o: ../src/main.cpp \
 /usr/include/c++/11/atomic:
 
 /usr/include/openvino/core/partial_shape.hpp:
+
+/usr/include/c++/11/bits/std_thread.h:
 
 /usr/include/openvino/core/rank.hpp:
 

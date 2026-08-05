@@ -13,6 +13,11 @@
 #include <memory>
 #include <vector>
 #include <utility>
+#include <thread>
+#include <atomic>
+#include <mutex>
+#include <condition_variable>
+#include <stdexcept>
 
 /**
  * @brief 流水线数据：贯穿所有处理阶段，各阶段只读之前阶段的数据，写入自己阶段的数据。
@@ -75,16 +80,10 @@ struct PipelineData {
 };
 
 /**
- * @brief 能量机关追踪流水线
+ * @brief 能量机关追踪流水线（异步阶段版本）
  *
- * 将 process 内部处理拆分为四个独立阶段：
- *   1. 推理 (Inference)
- *   2. 位姿解算 + 坐标转换 (Pose Estimation + Coordinate Transform)
- *   3. 滤波 + 预测 (Filtering + Prediction)
- *   4. 可视化绘制 (Visualization Rendering)
- *
- * 各阶段仅通过 PipelineData 读取之前阶段的产出、写入本阶段产出，
- * 不从外部或其他成员变量拿任何数据（全局常量和该阶段独占的处理组件除外）。
+ * 四个处理阶段各有独立线程，通过 start(data) 发起异步执行、isIdle() 轮询完成。
+ * 构造时为每个阶段分配线程，析构时安全回收。
  */
 class PowerRuneTracker {
 public:
@@ -94,9 +93,10 @@ public:
     };
 
     PowerRuneTracker();
+    ~PowerRuneTracker();
 
     /**
-     * @brief 处理单帧图像
+     * @brief 处理单帧图像（同步风格：逐阶段 start → 轮询 isIdle → 下一阶段）
      * @param frame            输入图像
      * @param frame_timestamp  该帧的时间戳（来自输入源）
      * @return ProcessResult   包含绘制后的显示图像和检测数量
@@ -105,36 +105,80 @@ public:
                           const std::chrono::steady_clock::time_point& frame_timestamp);
 
 private:
-    // ==================== 阶段1：推理组件 ====================
-    struct InferenceComponents {
+    // ==================== 阶段1：推理 ====================
+    struct Stage1 {
         std::unique_ptr<YoloPoseInfer> infer_p;
-    } inference_;
 
-    // ==================== 阶段2：位姿解算 + 坐标转换组件 ====================
-    struct PoseEstimationComponents {
+        std::thread worker;
+        std::atomic<bool> idle{true};
+        std::mutex mtx;
+        std::condition_variable cv;
+        std::vector<PipelineData*> data_list;
+        bool exit_flag{false};
+
+        void start(std::vector<PipelineData*>& d_list);
+        bool isIdle() const;
+        void run();
+    } stage1_;
+
+    // ==================== 阶段2：位姿解算 + 坐标转换 ====================
+    struct Stage2 {
         PowerRunePoseSolver pose_solver;
         CoordinateTransform coord_transform;
-    } pose_estimation_;
 
-    // ==================== 阶段3：滤波 + 预测组件 ====================
-    struct FilterPredictComponents {
+        std::thread worker;
+        std::atomic<bool> idle{true};
+        std::mutex mtx;
+        std::condition_variable cv;
+        PipelineData* data{nullptr};
+        bool exit_flag{false};
+
+        Stage2(const CameraIntrinsics& intrinsics, const DistortionCoefficients& distortion)
+            : pose_solver(intrinsics, distortion), coord_transform() {}
+
+        void start(PipelineData& d);
+        bool isIdle() const;
+        void run();
+    } stage2_;
+
+    // ==================== 阶段3：滤波 + 预测 ====================
+    struct Stage3 {
         YAxisFilter   y_axis_filter;
         RollPredictor roll_predictor;
         std::chrono::steady_clock::time_point last_valid_timestamp;
-    } filter_predict_;
 
-    // ==================== 阶段4：可视化绘制组件 ====================
-    struct VisualizationComponents {
+        std::thread worker;
+        std::atomic<bool> idle{true};
+        std::mutex mtx;
+        std::condition_variable cv;
+        PipelineData* data{nullptr};
+        bool exit_flag{false};
+
+        void start(PipelineData& d);
+        bool isIdle() const;
+        void run();
+    } stage3_;
+
+    // ==================== 阶段4：可视化绘制 ====================
+    struct Stage4 {
         PowerRuneVisualizer  visualizer;
         CoordinateTransform  coord_transform;
-        PowerRunePoseSolver  pose_solver;   // 用于可视化中的3D→2D投影
-    } visualization_;
+        PowerRunePoseSolver  pose_solver;
 
-    // ==================== 阶段方法 ====================
-    void stage1_inference(PipelineData& data);
-    void stage2_pose_estimation(PipelineData& data);
-    void stage3_filter_predict(PipelineData& data);
-    void stage4_visualization(PipelineData& data);
+        std::thread worker;
+        std::atomic<bool> idle{true};
+        std::mutex mtx;
+        std::condition_variable cv;
+        PipelineData* data{nullptr};
+        bool exit_flag{false};
+
+        Stage4(const CameraIntrinsics& intrinsics, const DistortionCoefficients& distortion)
+            : visualizer(), coord_transform(), pose_solver(intrinsics, distortion) {}
+
+        void start(PipelineData& d);
+        bool isIdle() const;
+        void run();
+    } stage4_;
 };
 
 #endif // POWER_RUNE_TRACKER_H
