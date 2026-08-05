@@ -344,6 +344,14 @@ CombinedPoseResult PowerRunePoseSolver::estimateCombinedPose(
     result.tvec = tvec_combined;
     result.error_code = 0;
 
+    // 额外保存 class_id 为 1 或 5 的物体的 rotation_count
+    for (const auto& obj : objs) {
+        int cid = obj.det->class_id;
+        if (cid == 1 || cid == 5) {
+            result.rotation_counts.push_back(obj.rotation_count);
+        }
+    }
+
     return result;
 }
 

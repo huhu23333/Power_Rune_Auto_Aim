@@ -51,6 +51,7 @@ struct PipelineData {
         cv::Vec3f pr_world_posi   = cv::Vec3f(0, 0, 0);
         cv::Vec3f pr_world_euler  = cv::Vec3f(0, 0, 0);
         cv::Mat   pr_world_rot_mat;
+        std::vector<int> rotation_counts;
     } stage2;
 
     // ==================== 阶段3：滤波 + 预测 ====================
@@ -71,6 +72,7 @@ struct PipelineData {
         std::vector<std::pair<float, float>> fitted_curve;
         std::vector<std::pair<float, float>> raw_points;
         std::pair<cv::Vec3f, cv::Mat> predictor_prediction;
+        std::vector<int> filtered_rotation_counts;
     } stage3;
 
     // ==================== 阶段4：可视化绘制输出 ====================

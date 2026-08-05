@@ -1,6 +1,7 @@
 #include "YAxisFilter.h"
 #include <cmath>
 #include <limits>
+#include <algorithm>
 
 // 辅助：将 OpenCV 3x3 浮点矩阵转为 Eigen 四元数
 Eigen::Quaternionf YAxisFilter::matToQuaternion(const cv::Mat& R)
@@ -344,6 +345,20 @@ int YAxisFilter::getJumpA() const
 bool YAxisFilter::getFlip() const
 {
     return flip_;
+}
+
+// 对输入的旋转次数向量做跳变修正：每个值 +jump_count_ 后对5取余，排序后返回
+std::vector<int> YAxisFilter::processRotationCounts(const std::vector<int>& rotation_counts) const
+{
+    std::vector<int> result;
+    result.reserve(rotation_counts.size());
+    for (int v : rotation_counts) {
+        int corrected = (v + jump_count_) % 5;
+        if (corrected < 0) corrected += 5;
+        result.push_back(corrected);
+    }
+    std::sort(result.begin(), result.end());
+    return result;
 }
 
 // 前向预测：基于当前滤波姿态和角速度，预测 delta_t 秒后的旋转矩阵

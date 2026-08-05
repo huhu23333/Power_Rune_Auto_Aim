@@ -76,6 +76,13 @@ public:
     bool getFlip() const;
 
     /**
+     * @brief 对输入的旋转次数向量做跳变修正：每个值 +jump_count_ 后对5取余，排序后返回
+     * @param rotation_counts 输入的旋转次数向量
+     * @return 修正并排序后的旋转次数向量
+     */
+    std::vector<int> processRotationCounts(const std::vector<int>& rotation_counts) const;
+
+    /**
      * @brief 利用当前滤波姿态矩阵和角速度进行前向预测
      * @param delta_t                预测时间（秒），>0 表示向未来预测
      * @param apply_jump_correction  若为 true，则在返回值上额外绕物体Y轴旋转 2π/5 * jump_count_

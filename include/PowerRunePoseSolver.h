@@ -19,6 +19,7 @@ struct CombinedPoseResult {
     cv::Mat rvec;   // 联合解算的旋转向量
     cv::Mat tvec;   // 联合解算的平移向量
     int error_code; // 0 表示成功，非零表示失败类型
+    std::vector<int> rotation_counts; // class_id为1或5的物体的rotation_count
 
     CombinedPoseResult() : error_code(1) {}
     bool valid() const { return error_code == 0; }

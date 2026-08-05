@@ -86,6 +86,17 @@ void PowerRuneVisualizer::render(Mat& image,
             FONT_HERSHEY_SIMPLEX, 1, Scalar(0, 255, 0), 2);
     }
 
+    // 3.8. 绘制 cube rotation counts（红色，空格分隔）
+    if (!data.filtered_pose.cube_rotation_counts.empty()) {
+        string cube_label;
+        for (size_t i = 0; i < data.filtered_pose.cube_rotation_counts.size(); ++i) {
+            if (i > 0) cube_label += " ";
+            cube_label += std::to_string(data.filtered_pose.cube_rotation_counts[i]);
+        }
+        putText(image, cube_label, Point(20, 660),
+            FONT_HERSHEY_SIMPLEX, 1, Scalar(0, 0, 255), 2);
+    }
+
     // 3.7. 绘制 Roll 预测器拟合曲线图（仅在拟合有效时绘制）
     if (data.roll_predictor.fit_valid &&
         !data.roll_predictor.fitted_curve.empty() &&

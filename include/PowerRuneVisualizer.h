@@ -39,6 +39,7 @@ struct VisualizationData {
         cv::Vec3f filtered_pos;
         cv::Mat   filtered_R;
         cv::Mat filter_predicted_R;
+        std::vector<int> cube_rotation_counts;
     } filtered_pose;
 
     // ---- Roll 预测器数据(来自RollPredictor) ----

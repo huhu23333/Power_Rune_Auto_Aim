@@ -102,6 +102,7 @@ void PowerRunePipeline::Stage2::run()
 
         d->stage2.combined_pose =
             pose_solver.estimateCombinedPose(d->stage1.detections);
+        d->stage2.rotation_counts = d->stage2.combined_pose.rotation_counts;
 
         if (d->stage2.combined_pose.valid()) {
             d->stage2.pose_valid = true;
@@ -167,6 +168,8 @@ void PowerRunePipeline::Stage3::run()
             d->stage3.filtered_pos   = y_axis_filter.getPosition();
             d->stage3.filtered_R     = y_axis_filter.getRotation(true);
             d->stage3.filter_predicted_R    = y_axis_filter.predictRotation(0.3f, true);
+            d->stage3.filtered_rotation_counts = y_axis_filter.processRotationCounts(
+                d->stage2.rotation_counts);
 
             if (d->stage3.filtered_omega > 0.0f) {
                 roll_predictor.setDirection(1);
@@ -260,6 +263,7 @@ void PowerRunePipeline::Stage4::run()
         vis_data.filtered_pose.filtered_pos   = d->stage3.filtered_pos;
         vis_data.filtered_pose.filtered_R     = d->stage3.filtered_R;
         vis_data.filtered_pose.filter_predicted_R    = d->stage3.filter_predicted_R;
+        vis_data.filtered_pose.cube_rotation_counts = d->stage3.filtered_rotation_counts;
 
         vis_data.roll_predictor.fit_valid    = d->stage3.fit_valid;
         vis_data.roll_predictor.a_fitted     = d->stage3.a_fitted;
