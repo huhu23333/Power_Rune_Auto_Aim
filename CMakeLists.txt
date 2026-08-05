@@ -33,6 +33,7 @@ set(SOURCES
     src/CoordinateTransform.cpp
     src/YAxisFilter.cpp
     src/FrameRateCounter.cpp
+    src/CubeRotationCalculator.cpp
 )
 
 add_executable(power_rune_tracker_demo ${SOURCES})

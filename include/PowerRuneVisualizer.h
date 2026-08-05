@@ -55,6 +55,10 @@ struct VisualizationData {
         std::vector<std::pair<float, float>> raw_points;
         std::pair<cv::Vec3f, cv::Mat> predictor_prediction;
     } roll_predictor;
+
+    // ---- 方块旋转可视化点(由CubeRotationCalculator计算) ----
+    std::vector<cv::Vec3f> filtered_cube_points;   // 滤波位姿下的方块世界坐标(黄色)
+    std::vector<cv::Vec3f> predictor_cube_points;  // 预测位姿下的方块世界坐标(天蓝)
 };
 
 /**
@@ -127,6 +131,13 @@ public:
         int center_radius,
         const CoordinateTransform& coordinate_transform,
         const PowerRunePoseSolver& pose_solver);
+
+    /**
+     * @brief 将世界坐标点投影到图像平面
+     */
+    cv::Point2f worldToImage(const cv::Vec3f& p_world,
+                             const CoordinateTransform& coordinate_transform,
+                             const PowerRunePoseSolver& pose_solver) const;
 
 private:
     // ==================== 五边形生成 ====================

@@ -265,6 +265,20 @@ void PowerRunePipeline::Stage4::run()
         vis_data.filtered_pose.filter_predicted_R    = d->stage3.filter_predicted_R;
         vis_data.filtered_pose.cube_rotation_counts = d->stage3.filtered_rotation_counts;
 
+        // 计算方块旋转可视化点
+        if (d->stage2.pose_valid && !d->stage3.filtered_rotation_counts.empty()) {
+            vis_data.filtered_cube_points = CubeRotationCalculator::calculate(
+                d->stage3.filtered_pos,
+                d->stage3.filtered_R,
+                d->stage3.filtered_rotation_counts);
+        }
+        if (d->stage3.fit_valid && !d->stage3.filtered_rotation_counts.empty()) {
+            vis_data.predictor_cube_points = CubeRotationCalculator::calculate(
+                d->stage3.predictor_prediction.first,
+                d->stage3.predictor_prediction.second,
+                d->stage3.filtered_rotation_counts);
+        }
+
         vis_data.roll_predictor.fit_valid    = d->stage3.fit_valid;
         vis_data.roll_predictor.a_fitted     = d->stage3.a_fitted;
         vis_data.roll_predictor.omega_fitted = d->stage3.omega_fitted;

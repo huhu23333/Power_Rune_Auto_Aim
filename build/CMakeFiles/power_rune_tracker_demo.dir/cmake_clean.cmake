@@ -1,6 +1,8 @@
 file(REMOVE_RECURSE
   "CMakeFiles/power_rune_tracker_demo.dir/src/CoordinateTransform.cpp.o"
   "CMakeFiles/power_rune_tracker_demo.dir/src/CoordinateTransform.cpp.o.d"
+  "CMakeFiles/power_rune_tracker_demo.dir/src/CubeRotationCalculator.cpp.o"
+  "CMakeFiles/power_rune_tracker_demo.dir/src/CubeRotationCalculator.cpp.o.d"
   "CMakeFiles/power_rune_tracker_demo.dir/src/FrameRateCounter.cpp.o"
   "CMakeFiles/power_rune_tracker_demo.dir/src/FrameRateCounter.cpp.o.d"
   "CMakeFiles/power_rune_tracker_demo.dir/src/InteractiveInputMode.cpp.o"

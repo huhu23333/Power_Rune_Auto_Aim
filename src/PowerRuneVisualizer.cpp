@@ -36,6 +36,19 @@ vector<cv::Point3f> PowerRuneVisualizer::generatePentagonPoints() {
 const vector<cv::Point3f> PowerRuneVisualizer::pentagon_local_ =
     PowerRuneVisualizer::generatePentagonPoints();
 
+// ==================== worldToImage ====================
+cv::Point2f PowerRuneVisualizer::worldToImage(
+    const cv::Vec3f& p_world,
+    const CoordinateTransform& coordinate_transform,
+    const PowerRunePoseSolver& pose_solver) const
+{
+    cv::Vec3f p_pnp = coordinate_transform.worldToPnp_posi(p_world);
+    vector<cv::Point2f> proj = pose_solver.projectPoints({
+        cv::Point3f(p_pnp[0], p_pnp[1], p_pnp[2])
+    });
+    return proj.empty() ? cv::Point2f(-1, -1) : proj[0];
+}
+
 // ==================== render ====================
 void PowerRuneVisualizer::render(Mat& image,
                                   const VisualizationData& data,
@@ -213,6 +226,22 @@ void PowerRuneVisualizer::render(Mat& image,
             COLOR_GRAY, 0,                                // 不画中心点
             coordinate_transform, pose_solver
         );
+    }
+
+    // 6. 绘制方块旋转可视化点
+    // 滤波位姿下的方块（黄色圆点，半径10）
+    for (const auto& pt : data.filtered_cube_points) {
+        cv::Point2f img_pt = worldToImage(pt, coordinate_transform, pose_solver);
+        if (img_pt.x >= 0) {
+            cv::circle(image, img_pt, 10, Scalar(0, 255, 255), -1);
+        }
+    }
+    // 预测位姿下的方块（天蓝色圆点，半径10）
+    for (const auto& pt : data.predictor_cube_points) {
+        cv::Point2f img_pt = worldToImage(pt, coordinate_transform, pose_solver);
+        if (img_pt.x >= 0) {
+            cv::circle(image, img_pt, 10, Scalar(255, 255, 0), -1);
+        }
     }
 }
 
