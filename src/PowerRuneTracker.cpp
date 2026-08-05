@@ -1,16 +1,47 @@
 #include "PowerRuneTracker.h"
+#include <string>
 
-PowerRuneTracker::PowerRuneTracker(YoloPoseInfer& infer,
-                                   const CameraIntrinsics& intrinsics,
-                                   const DistortionCoefficients& distortion,
-                                   float conf_threshold)
-    : infer_(infer)
-    , conf_threshold_(conf_threshold)
+
+// ==================== 硬编码模型路径 ====================
+const std::string ONNX_MODEL_PATH = "Model/power_rune.onnx";
+
+// ==================== 相机参数 ====================
+static const CameraIntrinsics intrinsics{
+    650, 650,
+    960, 540,
+    1920, 1080
+};
+
+static const DistortionCoefficients distortion{0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+
+
+PowerRuneTracker::PowerRuneTracker()
+    : conf_threshold_(0.5)
     , pose_solver_(intrinsics, distortion)
     , coordinate_transform_()
     , y_axis_filter_()
     , visualizer_()
-{}
+{
+    // 初始化 YoloPoseInfer
+    if (FILE* f = fopen(ONNX_MODEL_PATH.c_str(), "r")) {
+        fclose(f);
+    } else {
+        std::cerr << "[ERROR] ONNX model not found: " << ONNX_MODEL_PATH << std::endl;
+        throw "ONNX model not found";
+    }
+    std::string device = "GPU";
+    float conf_threshold = 0.5f;
+    infer_p_ = std::make_unique<YoloPoseInfer>(ONNX_MODEL_PATH, device);
+    std::cout << "========================================" << std::endl;
+    std::cout << "YOLO-pose Model" << std::endl;
+    std::cout << "----------------------------------------" << std::endl;
+    std::cout << "    Model: " << ONNX_MODEL_PATH << std::endl;
+    std::cout << "    Device: " << device << std::endl;
+    std::cout << "    Confidence threshold: " << conf_threshold << std::endl;
+    std::cout << "========================================" << std::endl;
+
+
+}
 
 PowerRuneTracker::ProcessResult
 PowerRuneTracker::process(const cv::Mat& frame,
@@ -23,7 +54,7 @@ PowerRuneTracker::process(const cv::Mat& frame,
     coordinate_transform_.updateCamPosition(0.0f, 0.0f, 0.0f);
 
     // 推理
-    std::vector<PoseDetection> detections = infer_.infer(frame, conf_threshold_);
+    std::vector<PoseDetection> detections = infer_p_->infer(frame, conf_threshold_);
 
     // 打包可视化数据
     VisualizationData vis_data;

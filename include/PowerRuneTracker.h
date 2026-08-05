@@ -10,6 +10,7 @@
 
 #include <opencv2/opencv.hpp>
 #include <chrono>
+#include <memory>
 
 /**
  * @brief 能量机关追踪流水线
@@ -29,16 +30,7 @@ public:
         size_t detection_count = 0;
     };
 
-    /**
-     * @param infer            YOLO推理器（外部传入，生命周期由调用者管理）
-     * @param intrinsics       相机内参，用于构造 PowerRunePoseSolver
-     * @param distortion       畸变系数，用于构造 PowerRunePoseSolver
-     * @param conf_threshold   推理置信度阈值
-     */
-    PowerRuneTracker(YoloPoseInfer& infer,
-                     const CameraIntrinsics& intrinsics,
-                     const DistortionCoefficients& distortion,
-                     float conf_threshold = 0.5f);
+    PowerRuneTracker();
 
     /**
      * @brief 处理单帧图像
@@ -50,7 +42,7 @@ public:
                           const std::chrono::steady_clock::time_point& frame_timestamp);
 
 private:
-    YoloPoseInfer& infer_;
+    std::unique_ptr<YoloPoseInfer> infer_p_;
     float conf_threshold_;
     std::chrono::steady_clock::time_point last_valid_timestamp_;
 
