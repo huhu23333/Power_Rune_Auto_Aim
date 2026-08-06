@@ -16,47 +16,72 @@
 
 static void printUsage(const char* prog_name) {
     std::cout << "Usage:" << std::endl;
-    std::cout << "  " << prog_name << "                             Default video mode (demo video)" << std::endl;
-    std::cout << "  " << prog_name << " --video|-v <video_file>     Custom video mode" << std::endl;
-    std::cout << "  " << prog_name << " --interactive | -i          Interactive mode (type image paths)" << std::endl;
-    std::cout << "  " << prog_name << " -h | --help                 Show this help" << std::endl;
+    std::cout << "  " << prog_name << "                                     Default video mode (demo video)" << std::endl;
+    std::cout << "  " << prog_name << " --video|-v <video_file>                 Custom video mode" << std::endl;
+    std::cout << "  " << prog_name << " --video|-v <video_file> --cam-info|-c <file>  Video mode with Extra info file" << std::endl;
+    std::cout << "  " << prog_name << " --interactive|-i                        Interactive mode (type image paths)" << std::endl;
+    std::cout << "  " << prog_name << " -h|--help                               Show this help" << std::endl;
 }
 
 int main(int argc, char** argv) {
     const std::string default_video = "./test_inputs/demo_video_20260804_231801.mkv";
 
-    // --help / -h
-    if (argc >= 2) {
-        std::string arg1 = argv[1];
-        if (arg1 == "-h" || arg1 == "--help") {
+    // --- Flexible argument parsing (order-independent) ---
+    std::string video_path;
+    std::string extra_info_path;
+    bool interactive_mode = false;
+    bool help_requested = false;
+
+    for (int i = 1; i < argc; ++i) {
+        std::string arg = argv[i];
+        if (arg == "-h" || arg == "--help") {
+            help_requested = true;
+        } else if (arg == "--interactive" || arg == "-i") {
+            interactive_mode = true;
+        } else if (arg == "--video" || arg == "-v") {
+            if (i + 1 >= argc) {
+                std::cerr << "[ERROR] --video requires a file path argument" << std::endl;
+                printUsage(argv[0]);
+                return 1;
+            }
+            video_path = argv[++i];
+        } else if (arg == "--cam-info" || arg == "-c") {
+            if (i + 1 >= argc) {
+                std::cerr << "[ERROR] --cam-info requires a file path argument" << std::endl;
+                printUsage(argv[0]);
+                return 1;
+            }
+            extra_info_path = argv[++i];
+        } else {
+            std::cerr << "[ERROR] Unknown option: " << arg << std::endl;
             printUsage(argv[0]);
-            return 0;
+            return 1;
         }
+    }
+
+    if (help_requested) {
+        printUsage(argv[0]);
+        return 0;
     }
 
     // 1. 选择输入模式
     std::unique_ptr<IInputMode> input_mode;
     bool single_image_mode = false;
     try {
-        if (argc >= 2) {
-            std::string arg1 = argv[1];
-            if (arg1 == "--interactive" || arg1 == "-i") {
-                input_mode = std::make_unique<InteractiveInputMode>();
-                single_image_mode = true;
-            } else if (arg1 == "--video" || arg1 == "-v") {
-                if (argc < 3) {
-                    std::cerr << "[ERROR] --video requires a file path argument" << std::endl;
-                    printUsage(argv[0]);
-                    return 1;
-                }
-                input_mode = std::make_unique<VideoInputMode>(argv[2]);
-            } else {
-                std::cerr << "[ERROR] Unknown option: " << arg1 << std::endl;
-                printUsage(argv[0]);
-                return 1;
+        if (interactive_mode) {
+            if (!extra_info_path.empty()) {
+                std::cerr << "[WARNING] --cam-info is only effective in Video mode, ignoring." << std::endl;
             }
+            input_mode = std::make_unique<InteractiveInputMode>();
+            single_image_mode = true;
+        } else if (!video_path.empty()) {
+            input_mode = std::make_unique<VideoInputMode>(video_path, extra_info_path);
         } else {
-            input_mode = std::make_unique<VideoInputMode>(default_video);
+            // No arguments: use default video
+            if (!extra_info_path.empty()) {
+                std::cerr << "[WARNING] --cam-info is only effective in Video mode, ignoring." << std::endl;
+            }
+            input_mode = std::make_unique<VideoInputMode>(default_video, extra_info_path);
         }
     } catch (const std::exception& ex) {
         std::cerr << "[ERROR] " << ex.what() << std::endl;
@@ -82,7 +107,8 @@ int main(int argc, char** argv) {
 
             cv::Mat frame;
             TimePoint frame_timestamp;
-            if (!input_mode->getNextFrame(frame, frame_timestamp)) break;
+            ExtraInputInfo extra_info;
+            if (!input_mode->getNextFrame(frame, frame_timestamp, extra_info)) break;
             if (frame.empty()) {
                 std::cout << "Warning: empty frame" << std::endl;
                 continue;
@@ -92,11 +118,11 @@ int main(int argc, char** argv) {
             shared_frame_timestamp.store(frame_timestamp, std::memory_order_release);
 
             // 将帧送入流水线（移动构造）
-            tracker.addFrame(std::move(frame), frame_timestamp);
+            tracker.addFrame(std::move(frame), frame_timestamp, extra_info);
 
             // 等待指定延迟
-            double delay_s = input_mode->getFrameDelay() - 
-                std::chrono::duration<double>(std::chrono::steady_clock::now() - time_for_delay).count();
+            float delay_s = input_mode->getFrameDelay() - 
+                std::chrono::duration<float>(std::chrono::steady_clock::now() - time_for_delay).count();
             int delay_us = static_cast<int>(delay_s * 1e6);
             if (delay_us > 0) {
                 std::this_thread::sleep_for(std::chrono::microseconds(delay_us));

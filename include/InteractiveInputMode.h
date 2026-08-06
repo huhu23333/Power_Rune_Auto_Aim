@@ -17,7 +17,8 @@ public:
     InteractiveInputMode();
 
     bool getNextFrame(cv::Mat& frame,
-                      std::chrono::steady_clock::time_point& timestamp) override;
+                      std::chrono::steady_clock::time_point& timestamp,
+                      ExtraInputInfo& extra_info) override;
     std::string getName() const override { return "Interactive"; }
     float getFrameDelay() const override { return 0.0f; }  // no artificial delay
 

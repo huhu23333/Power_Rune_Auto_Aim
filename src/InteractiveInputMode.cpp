@@ -9,7 +9,9 @@ InteractiveInputMode::InteractiveInputMode() {
 }
 
 bool InteractiveInputMode::getNextFrame(cv::Mat& frame,
-                                        std::chrono::steady_clock::time_point& timestamp) {
+                                        std::chrono::steady_clock::time_point& timestamp,
+                                        ExtraInputInfo& extra_info) {
+    extra_info = ExtraInputInfo{};  // default all-zero
     while (true) {
         cout << "> " << flush;
         string input_path;

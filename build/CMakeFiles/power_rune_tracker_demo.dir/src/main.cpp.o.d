@@ -616,11 +616,11 @@ CMakeFiles/power_rune_tracker_demo.dir/src/main.cpp.o: \
  /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/RollPredictor.h \
  /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/PowerRuneVisualizer.h \
  /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/TargetPositionCalculator.h \
+ /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/IInputMode.h \
  /usr/include/c++/11/thread /usr/include/c++/11/bits/std_thread.h \
  /usr/include/c++/11/bits/this_thread_sleep.h \
  /usr/include/c++/11/condition_variable \
  /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/IInputMode.h \
  /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/InteractiveInputMode.h \
- /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/IInputMode.h \
  /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/VideoInputMode.h \
  /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/FrameRateCounter.h

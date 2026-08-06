@@ -8,6 +8,7 @@
 #include "RollPredictor.h"
 #include "PowerRuneVisualizer.h"
 #include "TargetPositionCalculator.h"
+#include "IInputMode.h"
 
 #include <opencv2/opencv.hpp>
 #include <chrono>
@@ -130,7 +131,8 @@ public:
      * @note 当队列长度 >= max_queue_size 时阻塞
      */
     void addFrame(cv::Mat frame,
-                  const std::chrono::steady_clock::time_point& frame_timestamp);
+                  const std::chrono::steady_clock::time_point& frame_timestamp,
+                  const ExtraInputInfo& extra_info = ExtraInputInfo{});
 
     /**
      * @brief 提取到时帧：若输出队列队头时间戳与传入时间戳相差 >= max_delay_seconds 则返回

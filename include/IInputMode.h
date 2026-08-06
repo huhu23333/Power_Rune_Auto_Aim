@@ -6,6 +6,18 @@
 #include <string>
 
 /**
+ * @brief Extra info associated with a frame (e.g. camera pose).
+ */
+struct ExtraInputInfo {
+    float cam_x     = 0.0f;
+    float cam_y     = 0.0f;
+    float cam_z     = 0.0f;
+    float cam_yaw   = 0.0f;
+    float cam_pitch = 0.0f;
+    float cam_roll  = 0.0f;
+};
+
+/**
  * @brief Abstract interface for input sources.
  *
  * Each concrete implementation provides frames one-by-one
@@ -18,13 +30,15 @@ public:
 
     /**
      * @brief Retrieve the next frame from the input source.
-     * @param frame      [out] The captured frame (clone-safe).
-     * @param timestamp  [out] The timestamp associated with this frame.
-     * @return true      Frame was retrieved successfully.
-     * @return false     No more frames available (source ended or user quit).
+     * @param frame       [out] The captured frame (clone-safe).
+     * @param timestamp   [out] The timestamp associated with this frame.
+     * @param extra_info [out] Extra input info (position + Euler angles).
+     * @return true       Frame was retrieved successfully.
+     * @return false      No more frames available (source ended or user quit).
      */
     virtual bool getNextFrame(cv::Mat& frame,
-                              std::chrono::steady_clock::time_point& timestamp) = 0;
+                              std::chrono::steady_clock::time_point& timestamp,
+                              ExtraInputInfo& extra_info) = 0;
 
     /**
      * @brief Human-readable name of this input mode (e.g. "Interactive", "Video").
@@ -32,7 +46,7 @@ public:
     virtual std::string getName() const = 0;
 
     /**
-     * @brief Returns the recommended inter-frame delay in milliseconds
+     * @brief Returns the recommended inter-frame delay in seconds
      *        (0 = no artificial delay).
      */
     virtual float getFrameDelay() const = 0;

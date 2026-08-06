@@ -503,17 +503,18 @@ PowerRunePipeline::~PowerRunePipeline()
 // ==================== 外部接口 ====================
 
 void PowerRunePipeline::addFrame(cv::Mat frame,
-                                const std::chrono::steady_clock::time_point& frame_timestamp)
+                                const std::chrono::steady_clock::time_point& frame_timestamp,
+                                const ExtraInputInfo& extra_info)
 {
     auto data = std::make_unique<PipelineData>();
     data->initial.frame = std::move(frame);
     data->initial.frame_timestamp = frame_timestamp;
-    data->initial.cam_yaw   = 0.0f;
-    data->initial.cam_pitch = 0.0f;
-    data->initial.cam_roll  = 0.0f;
-    data->initial.cam_x     = 0.0f;
-    data->initial.cam_y     = 0.0f;
-    data->initial.cam_z     = 0.0f;
+    data->initial.cam_yaw   = extra_info.cam_yaw;
+    data->initial.cam_pitch = extra_info.cam_pitch;
+    data->initial.cam_roll  = extra_info.cam_roll;
+    data->initial.cam_x     = extra_info.cam_x;
+    data->initial.cam_y     = extra_info.cam_y;
+    data->initial.cam_z     = extra_info.cam_z;
 
     std::unique_lock<std::mutex> lock(input_mtx_);
     input_cv_.wait(lock, [this]() {

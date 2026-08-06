@@ -1678,6 +1678,7 @@ CMakeFiles/power_rune_tracker_demo.dir/src/PowerRunePipeline.cpp.o: ../src/Power
   ../include/RollPredictor.h \
   ../include/PowerRuneVisualizer.h \
   ../include/TargetPositionCalculator.h \
+  ../include/IInputMode.h \
   /usr/include/c++/11/thread \
   /usr/include/c++/11/bits/std_thread.h \
   /usr/include/c++/11/bits/this_thread_sleep.h \
@@ -4245,7 +4246,11 @@ CMakeFiles/power_rune_tracker_demo.dir/src/VideoInputMode.cpp.o: ../src/VideoInp
   /usr/include/opencv4/opencv2/stitching/detail/camera.hpp \
   /usr/include/opencv4/opencv2/video.hpp \
   /usr/include/opencv4/opencv2/video/tracking.hpp \
-  /usr/include/opencv4/opencv2/video/background_segm.hpp
+  /usr/include/opencv4/opencv2/video/background_segm.hpp \
+  /usr/include/c++/11/fstream \
+  /usr/include/x86_64-linux-gnu/c++/11/bits/basic_file.h \
+  /usr/include/x86_64-linux-gnu/c++/11/bits/c++io.h \
+  /usr/include/c++/11/bits/fstream.tcc
 
 CMakeFiles/power_rune_tracker_demo.dir/src/YAxisFilter.cpp.o: ../src/YAxisFilter.cpp \
   /usr/include/stdc-predef.h \
@@ -5945,13 +5950,13 @@ CMakeFiles/power_rune_tracker_demo.dir/src/main.cpp.o: ../src/main.cpp \
   ../include/RollPredictor.h \
   ../include/PowerRuneVisualizer.h \
   ../include/TargetPositionCalculator.h \
+  ../include/IInputMode.h \
   /usr/include/c++/11/thread \
   /usr/include/c++/11/bits/std_thread.h \
   /usr/include/c++/11/bits/this_thread_sleep.h \
   /usr/include/c++/11/condition_variable \
   ../include/IInputMode.h \
   ../include/InteractiveInputMode.h \
-  ../include/IInputMode.h \
   ../include/VideoInputMode.h \
   ../include/FrameRateCounter.h
 
@@ -5961,6 +5966,8 @@ CMakeFiles/power_rune_tracker_demo.dir/src/main.cpp.o: ../src/main.cpp \
 ../src/YoloPoseInfer.cpp:
 
 ../src/YAxisFilter.cpp:
+
+/usr/include/c++/11/fstream:
 
 ../include/VideoInputMode.h:
 
@@ -6201,6 +6208,8 @@ CMakeFiles/power_rune_tracker_demo.dir/src/main.cpp.o: ../src/main.cpp \
 /usr/include/eigen3/Eigen/src/Core/Matrix.h:
 
 /usr/include/eigen3/Eigen/src/Core/PlainObjectBase.h:
+
+/usr/include/c++/11/bits/fstream.tcc:
 
 /usr/include/eigen3/Eigen/src/Eigenvalues/RealSchur.h:
 
@@ -6621,6 +6630,8 @@ CMakeFiles/power_rune_tracker_demo.dir/src/main.cpp.o: ../src/main.cpp \
 /usr/include/eigen3/Eigen/src/Householder/HouseholderSequence.h:
 
 /usr/lib/gcc/x86_64-linux-gnu/11/include/syslimits.h:
+
+/usr/include/x86_64-linux-gnu/c++/11/bits/basic_file.h:
 
 /usr/include/eigen3/Eigen/src/Core/GenericPacketMath.h:
 
@@ -7119,6 +7130,8 @@ CMakeFiles/power_rune_tracker_demo.dir/src/main.cpp.o: ../src/main.cpp \
 /usr/include/opencv4/opencv2/dnn.hpp:
 
 /usr/include/opencv4/opencv2/dnn/dnn.hpp:
+
+/usr/include/x86_64-linux-gnu/c++/11/bits/c++io.h:
 
 /usr/include/opencv4/opencv2/dnn/version.hpp:
 
