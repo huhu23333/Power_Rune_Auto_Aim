@@ -18,13 +18,14 @@ static void printUsage(const char* prog_name) {
     std::cout << "Usage:" << std::endl;
     std::cout << "  " << prog_name << "                                     Default video mode (demo video)" << std::endl;
     std::cout << "  " << prog_name << " --video|-v <video_file>                 Custom video mode" << std::endl;
-    std::cout << "  " << prog_name << " --video|-v <video_file> --cam-info|-c <file>  Video mode with Extra info file" << std::endl;
+    std::cout << "  " << prog_name << " --video|-v <video_file> --extra-info|-e <file>  Video mode with Extra info file" << std::endl;
     std::cout << "  " << prog_name << " --interactive|-i                        Interactive mode (type image paths)" << std::endl;
     std::cout << "  " << prog_name << " -h|--help                               Show this help" << std::endl;
 }
 
 int main(int argc, char** argv) {
-    const std::string default_video = "./test_inputs/demo_video_20260804_231801.mkv";
+    const std::string default_video = "./test_inputs/demo_20260806_120235/demo_video_20260806_120235.mkv";
+    const std::string default_extra_info = "./test_inputs/demo_20260806_120235/camera_pose.txt";
 
     // --- Flexible argument parsing (order-independent) ---
     std::string video_path;
@@ -45,9 +46,9 @@ int main(int argc, char** argv) {
                 return 1;
             }
             video_path = argv[++i];
-        } else if (arg == "--cam-info" || arg == "-c") {
+        } else if (arg == "--extra-info" || arg == "-e") {
             if (i + 1 >= argc) {
-                std::cerr << "[ERROR] --cam-info requires a file path argument" << std::endl;
+                std::cerr << "[ERROR] ---extra-info requires a file path argument" << std::endl;
                 printUsage(argv[0]);
                 return 1;
             }
@@ -70,18 +71,19 @@ int main(int argc, char** argv) {
     try {
         if (interactive_mode) {
             if (!extra_info_path.empty()) {
-                std::cerr << "[WARNING] --cam-info is only effective in Video mode, ignoring." << std::endl;
+                std::cerr << "[WARNING] --extra-info is only effective in Video mode, ignoring." << std::endl;
             }
             input_mode = std::make_unique<InteractiveInputMode>();
             single_image_mode = true;
         } else if (!video_path.empty()) {
             input_mode = std::make_unique<VideoInputMode>(video_path, extra_info_path);
         } else {
-            // No arguments: use default video
+            // No arguments: use default video + default extra-info
             if (!extra_info_path.empty()) {
-                std::cerr << "[WARNING] --cam-info is only effective in Video mode, ignoring." << std::endl;
+                std::cerr << "[WARNING] --extra-info is only effective in Video mode, ignoring." << std::endl;
             }
-            input_mode = std::make_unique<VideoInputMode>(default_video, extra_info_path);
+            input_mode = std::make_unique<VideoInputMode>(default_video,
+                extra_info_path.empty() ? default_extra_info : extra_info_path);
         }
     } catch (const std::exception& ex) {
         std::cerr << "[ERROR] " << ex.what() << std::endl;
