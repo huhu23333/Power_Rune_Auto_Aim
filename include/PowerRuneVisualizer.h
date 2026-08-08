@@ -50,6 +50,7 @@ struct VisualizationData {
         RollPredictor::SmallParams small_params;
         int   direction    = 1;
         std::string fit_method;   // "big" 或 "small"
+        float correction_bias = 0.0f;
 
         // 可视化曲线数据
         std::vector<std::pair<float, float>> fitted_curve;

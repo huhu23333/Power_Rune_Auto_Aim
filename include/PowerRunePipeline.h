@@ -74,6 +74,7 @@ struct PipelineData {
         RollPredictor::SmallParams small_params;
         int   direction    = 1;
         std::string fit_method;   // "big" 或 "small"
+        float correction_bias = 0.0f;
         std::vector<std::pair<float, float>> fitted_curve;
         std::vector<std::pair<float, float>> raw_points;
         std::unique_ptr<std::function<std::pair<cv::Vec3f, cv::Mat>(float)>> predictor_lambda;

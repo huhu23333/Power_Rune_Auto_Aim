@@ -238,6 +238,7 @@ void PowerRunePipeline::processStage3(DataDeque& data)
     d->stage3.small_params = s3_.roll_predictor.getSmallParams();
     d->stage3.direction    = s3_.roll_predictor.getDirection();
     d->stage3.fit_method   = s3_.roll_predictor.getFitMethodName();
+    d->stage3.correction_bias = s3_.roll_predictor.getCorrectionBias();
 
     if (s3_.roll_predictor.isValid()) {
         s3_.roll_predictor.getVisualizationPoints(
@@ -298,6 +299,7 @@ void PowerRunePipeline::processStage4(DataDeque& data)
     vis_data.roll_predictor.small_params = d->stage3.small_params;
     vis_data.roll_predictor.direction    = d->stage3.direction;
     vis_data.roll_predictor.fit_method   = d->stage3.fit_method;
+    vis_data.roll_predictor.correction_bias = d->stage3.correction_bias;
     vis_data.roll_predictor.fitted_curve = d->stage3.fitted_curve;
     vis_data.roll_predictor.raw_points   = d->stage3.raw_points;
 

@@ -33,8 +33,10 @@ public:
      * @brief 构造函数
      * @param max_time_window  队列中数据的最长保留时间（秒）
      * @param min_data_points  进行拟合所需的最小数据点数
+     * @param correction_window 修正偏置计算所用的最新数据点数（不超过 min_data_points）
      */
-    RollPredictor(float max_time_window = 5.0f, int min_data_points = 20);
+    RollPredictor(float max_time_window = 5.0f, int min_data_points = 20,
+                  int correction_window = 3);
 
     /**
      * @brief 输入观测 roll 值和时间戳，内部做 unwrap 连续化、维护队列、执行拟合。
@@ -139,6 +141,11 @@ public:
     float getCurrentRoll() const { return continuous_roll_; }
 
     /**
+     * @brief 获取修正偏置（值拷贝，线程安全）
+     */
+    float getCorrectionBias() const { return correction_bias_; }
+
+    /**
      * @brief 生成用于可视化拟合效果的曲线点列
      *
      * 返回两列点：
@@ -185,6 +192,10 @@ private:
 
     // 旋转方向: +1 正转, -1 反转
     int direction_ = 1;
+
+    // 修正偏置
+    int   correction_window_ = 3;       // 用于计算偏置的最新数据点数
+    float correction_bias_   = 0.0f;
 
     // 上次更新时间戳（用于 updateWithoutData 计算时间差）
     std::chrono::steady_clock::time_point last_update_timestamp_;

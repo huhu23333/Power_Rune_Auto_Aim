@@ -5,9 +5,10 @@
 #include <limits>
 #include <ceres/ceres.h>
 
-RollPredictor::RollPredictor(float max_time_window, int min_data_points)
+RollPredictor::RollPredictor(float max_time_window, int min_data_points, int correction_window)
     : max_time_window_(max_time_window)
     , min_data_points_(min_data_points)
+    , correction_window_(std::max(1, std::min(correction_window, min_data_points)))
 {
     resetState();
 }
@@ -19,6 +20,7 @@ void RollPredictor::resetState()
     small_params_ = SmallParams();
     fit_valid_    = false;
     fit_method_   = FitMethod::BIG;
+    correction_bias_ = 0.0f;
     first_update_ = true;
     continuous_roll_ = 0.0f;
     last_signed_roll_   = 0.0f;
@@ -133,7 +135,7 @@ float RollPredictor::predict_roll(float delta_t) const
     if (fit_method_ == FitMethod::SMALL) {
         // 线性模型: r = pi/3 * (t + o_t_small)
         float tau = delta_t + small_params_.o_t;
-        return static_cast<float>(M_PI) / 3.0f * tau * static_cast<float>(direction_);
+        return static_cast<float>(M_PI) / 3.0f * tau * static_cast<float>(direction_) + correction_bias_;
     }
 
     // 标准模型: r_signed = -a/ω * cos(ω*(t+o_t)) + (2.090 - a)*(t+o_t)
@@ -142,7 +144,7 @@ float RollPredictor::predict_roll(float delta_t) const
     float tau = delta_t + big_params_.o_t;
     float cos_term = -big_params_.a / big_params_.omega * std::cos(big_params_.omega * tau);
     float linear_term = (2.090f - big_params_.a) * tau;
-    return (cos_term + linear_term) * static_cast<float>(direction_);
+    return (cos_term + linear_term) * static_cast<float>(direction_) + correction_bias_;
 }
 
 std::pair<cv::Vec3f, cv::Mat> RollPredictor::predict_posi_and_R(float delta_t) const
@@ -166,23 +168,24 @@ std::unique_ptr<std::function<std::pair<cv::Vec3f, cv::Mat>(float)>> RollPredict
     bool  valid = fit_valid_;
     FitMethod method = fit_method_;
     float ot_small  = small_params_.o_t;
+    float bias      = correction_bias_;
     cv::Vec3f pos   = posi_;
     cv::Mat   y_axis_R = y_axis_R_.clone();  // 深度复制旋转矩阵
 
-    auto func = [a, omega, ot, dir, valid, method, ot_small, pos, y_axis_R](float delta_t) -> std::pair<cv::Vec3f, cv::Mat> {
+    auto func = [a, omega, ot, dir, valid, method, ot_small, bias, pos, y_axis_R](float delta_t) -> std::pair<cv::Vec3f, cv::Mat> {
         if (!valid) {
             return {cv::Vec3f(0.0f, 0.0f, 0.0f), cv::Mat::eye(3, 3, CV_32FC1)};
         }
         float predicted_roll;
         if (method == FitMethod::SMALL) {
             float tau = delta_t + ot_small;
-            predicted_roll = static_cast<float>(M_PI) / 3.0f * tau * static_cast<float>(dir);
+            predicted_roll = static_cast<float>(M_PI) / 3.0f * tau * static_cast<float>(dir) + bias;
         } else {
             // 与 predict_roll 完全一致的逻辑
             float tau = delta_t + ot;
             float cos_term    = -a / omega * std::cos(omega * tau);
             float linear_term = (2.090f - a) * tau;
-            predicted_roll = (cos_term + linear_term) * static_cast<float>(dir);
+            predicted_roll = (cos_term + linear_term) * static_cast<float>(dir) + bias;
         }
 
         cv::Mat roll_R = CoordinateTransform::eulerToRotationMatrix({0.0f, 0.0f, predicted_roll});
@@ -364,6 +367,22 @@ void RollPredictor::performFit()
         fit_method_       = FitMethod::SMALL;
         small_params_.o_t = static_cast<float>(small_o_t);
         fit_valid_        = true;
+
+        // 计算修正偏置
+        int n = std::min(correction_window_, static_cast<int>(N));
+        std::vector<double> biases(n);
+        const double PI_OVER_3 = M_PI / 3.0;
+        for (int i = 0; i < n; ++i) {
+            size_t idx = N - n + static_cast<size_t>(i);
+            double tau = t_values[idx] + small_o_t;
+            biases[static_cast<size_t>(i)] = r_values[idx] - PI_OVER_3 * tau;
+        }
+        std::sort(biases.begin(), biases.end());
+        if (n % 2 == 1) {
+            correction_bias_ = static_cast<float>(biases[n / 2]);
+        } else {
+            correction_bias_ = static_cast<float>((biases[n / 2 - 1] + biases[n / 2]) * 0.5);
+        }
         return;
     }
 
@@ -463,5 +482,34 @@ void RollPredictor::performFit()
         big_params_.omega = static_cast<float>(big_final_omega);
         big_params_.o_t = static_cast<float>(big_final_ot);
         fit_valid_      = true;
+    }
+
+    // ============================================================
+    // 计算修正偏置：取最新 n 个数据点，用当前模型预测（不加偏置），
+    // 计算偏置 = 真值 - 预测值，取中位数
+    // ============================================================
+
+    int n = std::min(correction_window_, static_cast<int>(N));
+    std::vector<double> biases;
+    biases.reserve(n);
+
+    for (size_t i = N - n; i < N; ++i) {
+        double pred;
+        if (fit_method_ == FitMethod::SMALL) {
+            double tau = t_values[i] + small_params_.o_t;
+            pred = PI_OVER_3 * tau;
+        } else {
+            double tau = t_values[i] + big_params_.o_t;
+            pred = -big_params_.a / big_params_.omega * std::cos(big_params_.omega * tau)
+                 + (2.090 - big_params_.a) * tau;
+        }
+        biases.push_back(r_values[i] - pred);
+    }
+
+    std::sort(biases.begin(), biases.end());
+    if (n % 2 == 1) {
+        correction_bias_ = static_cast<float>(biases[n / 2]);
+    } else {
+        correction_bias_ = static_cast<float>((biases[n / 2 - 1] + biases[n / 2]) * 0.5);
     }
 }
