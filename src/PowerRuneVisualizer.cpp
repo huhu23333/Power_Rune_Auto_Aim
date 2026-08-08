@@ -218,18 +218,18 @@ void PowerRuneVisualizer::render(Mat& image,
     //     );
     // }
 
-    // // 6. 绘制滤波前的原始位姿：灰色五边形 + RGB 三轴(细线)
-    // if (!data.raw_pose.world_rot_mat.empty()) {
-    //     drawPoseAxes(
-    //         image, data.raw_pose.world_pos, data.raw_pose.world_rot_mat,
-    //         COLOR_GRAY, 2,                               // 灰色五边形, 线宽2
-    //         {Scalar(255, 0, 0),
-    //             Scalar(0, 255, 0),
-    //             Scalar(0, 0, 255)}, 2,                      // RGB 三轴, 线宽2
-    //         COLOR_GRAY, 5,                                // 灰色中心点, 半径5
-    //         coordinate_transform, pose_solver
-    //     );
-    // }
+    // 6. 绘制滤波前的原始位姿：灰色五边形 + RGB 三轴(细线)
+    if (!data.raw_pose.world_rot_mat.empty()) {
+        drawPoseAxes(
+            image, data.raw_pose.world_pos, data.raw_pose.world_rot_mat,
+            COLOR_GRAY, 2,                               // 灰色五边形, 线宽2
+            {Scalar(255, 0, 0),
+                Scalar(0, 255, 0),
+                Scalar(0, 0, 255)}, 2,                      // RGB 三轴, 线宽2
+            COLOR_GRAY, 5,                                // 灰色中心点, 半径5
+            coordinate_transform, pose_solver
+        );
+    }
 
     if (data.roll_predictor.fit_valid) {
         drawPoseAxes(

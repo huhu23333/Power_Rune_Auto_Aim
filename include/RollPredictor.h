@@ -36,7 +36,7 @@ public:
      * @param correction_window 修正偏置计算所用的最新数据点数（不超过 min_data_points）
      */
     RollPredictor(float max_time_window = 5.0f, int min_data_points = 20,
-                  int correction_window = 3);
+                  float queue_time_threshold = 1.0f, int correction_window = 3);
 
     /**
      * @brief 输入观测 roll 值和时间戳，内部做 unwrap 连续化、维护队列、执行拟合。
@@ -174,6 +174,7 @@ private:
 
     std::deque<DataPoint> queue_;
     float max_time_window_;
+    float queue_time_threshold_;  // 队列时间跨度最小阈值，≤ max_time_window_
     int min_data_points_;
 
     // 拟合参数
@@ -212,6 +213,14 @@ private:
      * @brief 将内部状态重置为初始值（由构造函数和 reset() 共用）
      */
     void resetState();
+
+    /**
+     * @brief 检查队列数据是否满足拟合有效性判据：
+     *        1. 数据点数 >= min_data_points_
+     *        2. 队列时间跨度（最新-最旧） >= queue_time_threshold_
+     * @return 满足判据则返回 true
+     */
+    bool checkFitValidity() const;
 
     /**
      * @brief 执行最小二乘拟合，结果存入 big_params_, small_params_, fit_valid_

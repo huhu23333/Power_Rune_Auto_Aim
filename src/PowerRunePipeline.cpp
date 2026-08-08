@@ -189,8 +189,7 @@ void PowerRunePipeline::processStage3(DataDeque& data)
     PipelineData* d = data.front().get();
 
     // 计算帧间 dt（用于 RollPredictor 预测），每帧更新 last_frame_timestamp
-    float inter_frame_dt = 0.0f;
-    inter_frame_dt = std::chrono::duration<float>(
+    float inter_frame_dt = std::chrono::duration<float>(
         d->initial.frame_timestamp - s3_.last_frame_timestamp).count();
 
     if (d->stage2.pose_valid) {

@@ -5,8 +5,9 @@
 #include <limits>
 #include <ceres/ceres.h>
 
-RollPredictor::RollPredictor(float max_time_window, int min_data_points, int correction_window)
+RollPredictor::RollPredictor(float max_time_window, int min_data_points, float queue_time_threshold, int correction_window)
     : max_time_window_(max_time_window)
+    , queue_time_threshold_(std::min(queue_time_threshold, max_time_window))
     , min_data_points_(min_data_points)
     , correction_window_(std::max(1, std::min(correction_window, min_data_points)))
 {
@@ -88,11 +89,7 @@ void RollPredictor::update(float roll_raw,
     latest_timestamp_      = timestamp;
 
     // ---- 执行拟合 ----
-    if (static_cast<int>(queue_.size()) >= min_data_points_) {
-        performFit();
-    } else {
-        fit_valid_ = false;
-    }
+    performFit();
 }
 
 void RollPredictor::updateWithoutData(
@@ -117,8 +114,8 @@ void RollPredictor::updateWithoutData(
         }
     }
 
-    // 若队列过短则拟合失效
-    if (queue_.size() < min_data_points_) {
+    // 检查拟合有效判据
+    if (!checkFitValidity()) {
         fit_valid_ = false;
     }
 
@@ -250,9 +247,23 @@ struct RollResidual {
     }
 };
 
+bool RollPredictor::checkFitValidity() const
+{
+    if (queue_.size() < static_cast<size_t>(min_data_points_)) {
+        return false;
+    }
+    // 队列时间跨度判据：最新点与最旧点的时间差必须 >= queue_time_threshold_
+    auto time_span = std::chrono::duration<float>(
+        queue_.back().timestamp - queue_.front().timestamp).count();
+    if (time_span < queue_time_threshold_) {
+        return false;
+    }
+    return true;
+}
+
 void RollPredictor::performFit()
 {
-    if (queue_.size() < min_data_points_) {
+    if (!checkFitValidity()) {
         fit_valid_ = false;
         return;
     }
