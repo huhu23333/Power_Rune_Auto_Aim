@@ -350,22 +350,9 @@ void PowerRunePipeline::schedulerLoop()
             scheduler_should_check_ = false;
         }
 
-        // 反复推进各阶段直到无法继续
-        bool any_progress;
-        do {
-            bool prev_idle[4] = {
-                stage1_.isIdle(),
-                stage2_.isIdle(),
-                stage3_.isIdle(),
-                stage4_.isIdle()
-            };
-            tryAdvanceStages();
-            any_progress = false;
-            if (prev_idle[0] && !stage1_.isIdle()) any_progress = true;
-            if (prev_idle[1] && !stage2_.isIdle()) any_progress = true;
-            if (prev_idle[2] && !stage3_.isIdle()) any_progress = true;
-            if (prev_idle[3] && !stage4_.isIdle()) any_progress = true;
-        } while (any_progress);
+        // 推进各阶段；若处理极快导致 new data 在同一轮产生，
+        // wakeScheduler() 已设好标志，wait() 不会阻塞，下一轮继续推进
+        tryAdvanceStages();
     }
 }
 
