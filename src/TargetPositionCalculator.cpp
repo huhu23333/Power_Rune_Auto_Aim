@@ -47,3 +47,19 @@ std::vector<cv::Vec3f> TargetPositionCalculator::calculate(
 
     return results;
 }
+
+TargetPositionCalculator::TargetPosFuncPtr TargetPositionCalculator::compose(
+    PredictorFuncPtr predictor,
+    const std::vector<int>& rotation_counts)
+{
+    // 将 unique_ptr 转移为 shared_ptr，使 lambda 可拷贝（满足 std::function 要求）
+    auto predictor_shared = std::shared_ptr<PredictorFunc>(std::move(predictor));
+    auto counts = rotation_counts;  // 复制 rotation_counts
+
+    auto func = [predictor_shared, counts](float delta_t) -> std::vector<cv::Vec3f> {
+        auto [pos, R] = (*predictor_shared)(delta_t);
+        return TargetPositionCalculator::calculate(pos, R, counts);
+    };
+
+    return std::make_unique<TargetPosFunc>(std::move(func));
+}

@@ -149,6 +149,36 @@ std::pair<cv::Vec3f, cv::Mat> RollPredictor::predict_posi_and_R(float delta_t) c
     };
 }
 
+std::unique_ptr<std::function<std::pair<cv::Vec3f, cv::Mat>(float)>> RollPredictor::capturePredictor() const
+{
+    // 捕获调用时刻的所有状态：基本类型按值，cv::Mat 深度克隆，cv::Vec3f 按值
+    float a     = a_fitted_;
+    float omega = omega_fitted_;
+    float ot    = o_t_fitted_;
+    int   dir   = direction_;
+    bool  valid = fit_valid_;
+    cv::Vec3f pos   = posi_;
+    cv::Mat   y_axis_R = y_axis_R_.clone();  // 深度复制旋转矩阵
+
+    auto func = [a, omega, ot, dir, valid, pos, y_axis_R](float delta_t) -> std::pair<cv::Vec3f, cv::Mat> {
+        if (!valid) {
+            return {cv::Vec3f(0.0f, 0.0f, 0.0f), cv::Mat::eye(3, 3, CV_32FC1)};
+        }
+        // 与 predict_roll 完全一致的逻辑
+        float tau = delta_t + ot;
+        float cos_term    = -a / omega * std::cos(omega * tau);
+        float linear_term = (2.090f - a) * tau;
+        float predicted_roll = (cos_term + linear_term) * static_cast<float>(dir);
+
+        cv::Mat roll_R = CoordinateTransform::eulerToRotationMatrix({0.0f, 0.0f, predicted_roll});
+        cv::Mat predicted_R = y_axis_R * roll_R;
+
+        return {pos, predicted_R};
+    };
+
+    return std::make_unique<std::function<std::pair<cv::Vec3f, cv::Mat>(float)>>(std::move(func));
+}
+
 void RollPredictor::getVisualizationPoints(
     std::vector<std::pair<float, float>>& fitted_curve,
     std::vector<std::pair<float, float>>& raw_points,

@@ -99,14 +99,14 @@ void PowerRuneVisualizer::render(Mat& image,
             FONT_HERSHEY_SIMPLEX, 1, Scalar(0, 255, 0), 2);
     }
 
-    // 3.8. 绘制 cube rotation counts（红色，空格分隔）
-    if (!data.filtered_pose.cube_rotation_counts.empty()) {
-        string cube_label;
-        for (size_t i = 0; i < data.filtered_pose.cube_rotation_counts.size(); ++i) {
-            if (i > 0) cube_label += " ";
-            cube_label += std::to_string(data.filtered_pose.cube_rotation_counts[i]);
+    // 3.8. 绘制 target rotation counts（红色，空格分隔）
+    if (!data.filtered_pose.target_rotation_counts.empty()) {
+        string target_label;
+        for (size_t i = 0; i < data.filtered_pose.target_rotation_counts.size(); ++i) {
+            if (i > 0) target_label += " ";
+            target_label += std::to_string(data.filtered_pose.target_rotation_counts[i]);
         }
-        putText(image, cube_label, Point(20, 660),
+        putText(image, target_label, Point(20, 660),
             FONT_HERSHEY_SIMPLEX, 1, Scalar(0, 0, 255), 2);
     }
 
@@ -230,14 +230,14 @@ void PowerRuneVisualizer::render(Mat& image,
 
     // 6. 绘制目标位置可视化点
     // 滤波位姿下的目标位置（黄色圆点，半径10）
-    for (const auto& pt : data.filtered_cube_points) {
+    for (const auto& pt : data.filtered_target_points) {
         cv::Point2f img_pt = worldToImage(pt, coordinate_transform, pose_solver);
         if (img_pt.x >= 0) {
             cv::circle(image, img_pt, 10, Scalar(0, 255, 255), -1);
         }
     }
     // 预测位姿下的目标位置（天蓝色圆点，半径10）
-    for (const auto& pt : data.predictor_cube_points) {
+    for (const auto& pt : data.filtered_target_points) {
         cv::Point2f img_pt = worldToImage(pt, coordinate_transform, pose_solver);
         if (img_pt.x >= 0) {
             cv::circle(image, img_pt, 10, Scalar(255, 255, 0), -1);

@@ -5,6 +5,8 @@
 #include <chrono>
 #include <vector>
 #include <utility>
+#include <functional>
+#include <memory>
 #include <opencv2/opencv.hpp>
 
 /**
@@ -54,6 +56,17 @@ public:
     float predict_roll(float delta_t) const;
 
     std::pair<cv::Vec3f, cv::Mat> predict_posi_and_R(float delta_t) const;
+
+    /**
+     * @brief 捕获当前预测器状态的快照，返回一个独立于预测器后续状态变化的可调用对象。
+     *
+     * 返回的 lambda 内部复制了调用时刻的所有拟合参数、位置和旋转矩阵（cv::Mat 深度克隆），
+     * 因此不会随 RollPredictor 后续 update/reset 而改变。
+     * lambda 的行为与 predict_posi_and_R(delta_t) 完全一致。
+     *
+     * @return unique_ptr 管理的 function，签名为 std::pair<cv::Vec3f, cv::Mat>(float delta_t)
+     */
+    std::unique_ptr<std::function<std::pair<cv::Vec3f, cv::Mat>(float)>> capturePredictor() const;
 
 
     /**

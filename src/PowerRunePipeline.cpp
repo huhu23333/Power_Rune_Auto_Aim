@@ -242,7 +242,7 @@ void PowerRunePipeline::processStage3(DataDeque& data)
     if (s3_.roll_predictor.isValid()) {
         s3_.roll_predictor.getVisualizationPoints(
             d->stage3.fitted_curve, d->stage3.raw_points);
-        d->stage3.predictor_prediction = s3_.roll_predictor.predict_posi_and_R(0.3f);
+        d->stage3.predictor_lambda = s3_.roll_predictor.capturePredictor();
     }
 
     d->stage3.angular_velocity = s3_.y_axis_filter.getAngularVelocity();
@@ -274,18 +274,23 @@ void PowerRunePipeline::processStage4(DataDeque& data)
     vis_data.filtered_pose.filtered_pos   = d->stage3.filtered_pos;
     vis_data.filtered_pose.filtered_R     = d->stage3.filtered_R;
     vis_data.filtered_pose.filter_predicted_R    = d->stage3.filter_predicted_R;
-    vis_data.filtered_pose.cube_rotation_counts = d->stage3.filtered_rotation_counts;
+    vis_data.filtered_pose.target_rotation_counts = d->stage3.filtered_rotation_counts;
 
     if (d->stage2.pose_valid && !d->stage3.filtered_rotation_counts.empty()) {
-        vis_data.filtered_cube_points = TargetPositionCalculator::calculate(
+        vis_data.filtered_target_points = TargetPositionCalculator::calculate(
             d->stage3.filtered_pos, d->stage3.filtered_R,
             d->stage3.filtered_rotation_counts);
     }
-    if (d->stage3.fit_valid && !d->stage3.filtered_rotation_counts.empty()) {
-        vis_data.predictor_cube_points = TargetPositionCalculator::calculate(
-            d->stage3.predictor_prediction.first,
-            d->stage3.predictor_prediction.second,
-            d->stage3.filtered_rotation_counts);
+    if (d->stage3.fit_valid && d->stage3.predictor_lambda) {
+        vis_data.roll_predictor.predictor_prediction = (*d->stage3.predictor_lambda)(0.3f);
+
+        if (!d->stage3.filtered_rotation_counts.empty()) {
+            d->stage4.predictor_target_lambda = TargetPositionCalculator::compose(
+                std::move(d->stage3.predictor_lambda),
+                d->stage3.filtered_rotation_counts);
+                
+            vis_data.predictor_target_points = (*d->stage4.predictor_target_lambda)(0.3f);
+        }
     }
 
     vis_data.roll_predictor.fit_valid    = d->stage3.fit_valid;
@@ -295,7 +300,6 @@ void PowerRunePipeline::processStage4(DataDeque& data)
     vis_data.roll_predictor.direction    = d->stage3.direction;
     vis_data.roll_predictor.fitted_curve = d->stage3.fitted_curve;
     vis_data.roll_predictor.raw_points   = d->stage3.raw_points;
-    vis_data.roll_predictor.predictor_prediction = d->stage3.predictor_prediction;
 
     cv::Mat display = d->initial.frame.clone();
     s4_.visualizer.render(display, vis_data, s4_.coord_transform, s4_.pose_solver);

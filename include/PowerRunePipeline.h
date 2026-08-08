@@ -13,6 +13,7 @@
 
 #include <opencv2/opencv.hpp>
 #include <chrono>
+#include <functional>
 #include <memory>
 #include <vector>
 #include <deque>
@@ -75,7 +76,7 @@ struct PipelineData {
         int   direction    = 1;
         std::vector<std::pair<float, float>> fitted_curve;
         std::vector<std::pair<float, float>> raw_points;
-        std::pair<cv::Vec3f, cv::Mat> predictor_prediction;
+        std::unique_ptr<std::function<std::pair<cv::Vec3f, cv::Mat>(float)>> predictor_lambda;
         std::vector<int> filtered_rotation_counts;
     } stage3;
 
@@ -83,6 +84,7 @@ struct PipelineData {
     struct Stage4Data {
         cv::Mat display;
         size_t detection_count = 0;
+        std::unique_ptr<std::function<std::vector<cv::Vec3f>(float)>> predictor_target_lambda;
     } stage4;
 };
 
