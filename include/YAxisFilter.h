@@ -44,10 +44,14 @@ public:
      * @param obs_pos           观测到的位置
      * @param obs_rot           观测到的姿态旋转矩阵（3x3 float）
      * @param frame_timestamp   当前帧的时间戳，内部用于计算 dt
+     * @param is_continuous     是否为连续帧（dt < 阈值）
+     * @param roll_predictor_R  当 is_continuous==false 时，可选的 RollPredictor 预测旋转矩阵，
+     *                          用于替代 R2 作为 specialPrediction 的基准
      */
     void update(const cv::Vec3f& obs_pos, const cv::Mat& obs_rot,
                 const std::chrono::steady_clock::time_point& frame_timestamp,
-                bool is_continuous = true);
+                bool is_continuous = true,
+                const cv::Mat& roll_predictor_R = cv::Mat());
 
     /**
      * @brief 获取当前滤波后的位置
@@ -113,17 +117,16 @@ private:
                                          const Eigen::Matrix3f& R3);
 
     /**
-     * @brief 特殊预测：在正常预测 R2 的基础上，尝试 ±2π/5 偏移，选择最接近 R3 的候选
-     * @param q_R1  上一帧滤波姿态 (R1)
-     * @param q_R3  完整正常更新后的姿态 (R3)，作为目标
-     * @param omega 当前角速度估计
-     * @param dt    时间步长
-     * @return pair<候选四元数, 所选偏移系数 a∈{-1,0,1}>
+     * @brief 特殊预测：在基准旋转 q_base 上尝试 ±2π/5 偏移，选择最接近 q_R3 的候选
+     * @param q_base   基准旋转（由调用方预先确定：正常预测 R2 或 RollPredictor 预测矩阵）
+     * @param q_R3     完整正常更新后的姿态，作为目标
+     * @param a_range  偏移系数 a 的搜索半范围（例如1→a∈{-1,0,1}；2→a∈{-2,-1,0,1,2}）
+     * @return pair<候选四元数, 所选偏移系数 a∈{-a_range,...,a_range}>
      */
     static std::pair<Eigen::Quaternionf, int> specialPrediction(
-        const Eigen::Quaternionf& q_R1,
+        const Eigen::Quaternionf& q_base,
         const Eigen::Quaternionf& q_R3,
-        float omega, float dt);
+        int a_range);
 
     /**
      * @brief 绕四元数自身局部 Y 轴旋转指定角度（弧度）
@@ -139,6 +142,14 @@ private:
      * @return 修正后的四元数
      */
     Eigen::Quaternionf applyJumpCorrection(const Eigen::Quaternionf& q) const;
+
+    /**
+     * @brief applyJumpCorrection 的反函数：根据累计跳变 jump_count_ 绕自身局部 Y 轴施加
+     *        正向修正旋转 +2π/5 * jump_count_，用于撤销跳变修正
+     * @param q 原始四元数（通常是已经过 applyJumpCorrection 修正的四元数）
+     * @return 撤销修正后的四元数
+     */
+    Eigen::Quaternionf disapplyJumpCorrection(const Eigen::Quaternionf& q) const;
 
     // 时间追踪（用于内部计算 dt）
     std::chrono::steady_clock::time_point last_timestamp_;

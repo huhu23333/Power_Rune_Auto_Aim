@@ -114,31 +114,34 @@ Eigen::Quaternionf YAxisFilter::applyJumpCorrection(const Eigen::Quaternionf& q)
     return rotateAroundLocalY(q, -static_cast<float>(jump_count_) * TWO_PI_OVER_5);
 }
 
+// applyJumpCorrection 的反函数：绕自身局部 Y 轴施加正向修正旋转 +2π/5 * jump_count_
+Eigen::Quaternionf YAxisFilter::disapplyJumpCorrection(const Eigen::Quaternionf& q) const
+{
+    constexpr float TWO_PI_OVER_5 = 2.0f * static_cast<float>(M_PI) / 5.0f;
+    return rotateAroundLocalY(q, static_cast<float>(jump_count_) * TWO_PI_OVER_5);
+}
+
 // 特殊预测
 std::pair<Eigen::Quaternionf, int> YAxisFilter::specialPrediction(
-    const Eigen::Quaternionf& q_R1,
+    const Eigen::Quaternionf& q_base,
     const Eigen::Quaternionf& q_R3,
-    float omega, float dt)
+    int a_range)
 {
     constexpr float TWO_PI_OVER_5 = 2.0f * static_cast<float>(M_PI) / 5.0f;
 
     Eigen::Matrix3f R3 = q_R3.toRotationMatrix();
 
-    // R2 = 正常预测：绕 Y 轴旋转 omega * dt
-    Eigen::Quaternionf q_R2 = rotateAroundLocalY(q_R1, omega * dt);
-    Eigen::Matrix3f R2 = q_R2.toRotationMatrix();
-
     int best_a = 0;
     float best_angle = std::numeric_limits<float>::max();
     Eigen::Quaternionf best_q = Eigen::Quaternionf::Identity();
 
-    for (int a = -1; a <= 1; ++a) {
-        // R2_a = R2 绕本体 Y 轴旋转 a * 2π/5
-        Eigen::Quaternionf q_R2_a = rotateAroundLocalY(q_R2, static_cast<float>(a) * TWO_PI_OVER_5);
-        Eigen::Matrix3f R2_a = q_R2_a.toRotationMatrix();
+    for (int a = -a_range; a <= a_range; ++a) {
+        // q_base_a = q_base 绕本体 Y 轴旋转 a * 2π/5
+        Eigen::Quaternionf q_base_a = rotateAroundLocalY(q_base, static_cast<float>(a) * TWO_PI_OVER_5);
+        Eigen::Matrix3f R_base_a = q_base_a.toRotationMatrix();
 
-        // 计算 R2_a 与 R3 的夹角
-        Eigen::Matrix3f dR = R2_a.transpose() * R3;
+        // 计算 R_base_a 与 R3 的夹角
+        Eigen::Matrix3f dR = R_base_a.transpose() * R3;
         float cos_angle = (dR.trace() - 1.0f) / 2.0f;
         cos_angle = std::max(-1.0f, std::min(1.0f, cos_angle));
         float angle = std::acos(cos_angle);
@@ -146,7 +149,7 @@ std::pair<Eigen::Quaternionf, int> YAxisFilter::specialPrediction(
         if (angle < best_angle) {
             best_angle = angle;
             best_a = a;
-            best_q = q_R2_a.normalized();
+            best_q = q_base_a.normalized();
         }
     }
 
@@ -156,7 +159,8 @@ std::pair<Eigen::Quaternionf, int> YAxisFilter::specialPrediction(
 // 核心更新（带角速度预测-校正与五边形对称跳变检测，自动初始化）
 void YAxisFilter::update(const cv::Vec3f& obs_pos, const cv::Mat& obs_rot,
                          const std::chrono::steady_clock::time_point& frame_timestamp,
-                         bool is_continuous)
+                         bool is_continuous,
+                         const cv::Mat& roll_predictor_R)
 {
     // 自动初始化
     if (!inited_) {
@@ -221,9 +225,18 @@ void YAxisFilter::update(const cv::Vec3f& obs_pos, const cv::Mat& obs_rot,
         Eigen::Matrix3f R3_mat = q_R3.toRotationMatrix();
         float min_angle = minAngleDuringRotation(R1, R2_mat, R3_mat);
 
-        if ((min_angle > static_cast<float>(M_PI) / 5.0f) || !is_continuous) {
-            // 特殊预测：尝试 ±2π/5 偏移，选择最接近 R3 的候选
-            auto [q_candidate, a] = specialPrediction(q_R1, q_R3, omega_est_, dt);
+        if ((min_angle > static_cast<float>(M_PI) / 5.0f) || (!is_continuous)) {
+            // 特殊预测：确定基准旋转和 a 搜索范围，尝试 ±2π/5 偏移选最接近 R3 的候选
+            Eigen::Quaternionf q_base;
+            int a_range = 1;
+            if ((!is_continuous) && (!roll_predictor_R.empty())) {
+                // 优先使用 RollPredictor 的预测旋转矩阵，否则退化为正常预测 R2
+                a_range = 2;
+                q_base = disapplyJumpCorrection(matToQuaternion(roll_predictor_R));
+            } else {
+                q_base = rotateAroundLocalY(q_R1, omega_est_ * dt);
+            }
+            auto [q_candidate, a] = specialPrediction(q_base, q_R3, a_range);
             q_est_ = q_candidate;
             // 更新跳变累计信息
             flip_ = !flip_;

@@ -195,6 +195,7 @@ private:
         YAxisFilter   y_axis_filter;
         RollPredictor roll_predictor;
         std::chrono::steady_clock::time_point last_valid_timestamp;
+        std::chrono::steady_clock::time_point last_frame_timestamp;  // 用于计算帧间 dt，每帧更新
     } s3_;
 
     /// 阶段4上下文：可视化

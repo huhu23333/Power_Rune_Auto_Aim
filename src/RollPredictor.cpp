@@ -135,7 +135,7 @@ float RollPredictor::predict_roll(float delta_t) const
     if (fit_method_ == FitMethod::SMALL) {
         // 线性模型: r = pi/3 * (t + o_t_small)
         float tau = delta_t + small_params_.o_t;
-        return static_cast<float>(M_PI) / 3.0f * tau * static_cast<float>(direction_) + correction_bias_;
+        return (static_cast<float>(M_PI) / 3.0f * tau + correction_bias_) * static_cast<float>(direction_);
     }
 
     // 标准模型: r_signed = -a/ω * cos(ω*(t+o_t)) + (2.090 - a)*(t+o_t)
@@ -144,7 +144,7 @@ float RollPredictor::predict_roll(float delta_t) const
     float tau = delta_t + big_params_.o_t;
     float cos_term = -big_params_.a / big_params_.omega * std::cos(big_params_.omega * tau);
     float linear_term = (2.090f - big_params_.a) * tau;
-    return (cos_term + linear_term) * static_cast<float>(direction_) + correction_bias_;
+    return (cos_term + linear_term + correction_bias_) * static_cast<float>(direction_);
 }
 
 std::pair<cv::Vec3f, cv::Mat> RollPredictor::predict_posi_and_R(float delta_t) const
@@ -179,13 +179,13 @@ std::unique_ptr<std::function<std::pair<cv::Vec3f, cv::Mat>(float)>> RollPredict
         float predicted_roll;
         if (method == FitMethod::SMALL) {
             float tau = delta_t + ot_small;
-            predicted_roll = static_cast<float>(M_PI) / 3.0f * tau * static_cast<float>(dir) + bias;
+            predicted_roll = (static_cast<float>(M_PI) / 3.0f * tau + bias) * static_cast<float>(dir);
         } else {
             // 与 predict_roll 完全一致的逻辑
             float tau = delta_t + ot;
             float cos_term    = -a / omega * std::cos(omega * tau);
             float linear_term = (2.090f - a) * tau;
-            predicted_roll = (cos_term + linear_term) * static_cast<float>(dir) + bias;
+            predicted_roll = (cos_term + linear_term + bias) * static_cast<float>(dir);
         }
 
         cv::Mat roll_R = CoordinateTransform::eulerToRotationMatrix({0.0f, 0.0f, predicted_roll});

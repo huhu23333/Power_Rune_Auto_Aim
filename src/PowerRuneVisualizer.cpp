@@ -91,17 +91,17 @@ void PowerRuneVisualizer::render(Mat& image,
     // 3.6. 绘制 Roll 预测器拟合参数和方向（在 filtered_euler 下方，绿色，拟合无效时不显示）
     if (data.roll_predictor.fit_valid) {
         if (data.roll_predictor.fit_method == "big") {
-            label = format("%.3f  %.3f  %.3f  dir:%+d  bias:%.3f",
+            label = format("%.3f  %.3f  %.3f  bias:%.3f  dir:%+d",
                            data.roll_predictor.big_params.a,
                            data.roll_predictor.big_params.omega,
                            data.roll_predictor.big_params.o_t,
-                           data.roll_predictor.direction,
-                           data.roll_predictor.correction_bias);
+                           data.roll_predictor.correction_bias,
+                           data.roll_predictor.direction);
         } else {
-            label = format("%.3f  dir:%+d  bias:%.3f",
+            label = format("%.3f  bias:%.3f  dir:%+d",
                            data.roll_predictor.small_params.o_t,
-                           data.roll_predictor.direction,
-                           data.roll_predictor.correction_bias);
+                           data.roll_predictor.correction_bias,
+                           data.roll_predictor.direction);
         }
         putText(image, label, Point(20, 280),
             FONT_HERSHEY_SIMPLEX, 1, Scalar(0, 255, 0), 2);

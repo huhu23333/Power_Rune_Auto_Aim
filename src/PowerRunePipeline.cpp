@@ -188,15 +188,29 @@ void PowerRunePipeline::processStage3(DataDeque& data)
     if (data.empty()) return;
     PipelineData* d = data.front().get();
 
+    // 计算帧间 dt（用于 RollPredictor 预测），每帧更新 last_frame_timestamp
+    float inter_frame_dt = 0.0f;
+    inter_frame_dt = std::chrono::duration<float>(
+        d->initial.frame_timestamp - s3_.last_frame_timestamp).count();
+
     if (d->stage2.pose_valid) {
         float time_diff = std::chrono::duration<float>(
             d->initial.frame_timestamp - s3_.last_valid_timestamp).count();
-        bool is_continuous = time_diff < 0.05f;
+        bool is_continuous = time_diff < 0.1f; // pi/5/2.09 = 0.30063, 必须小于这个值
+
+        // 当 RollPredictor 拟合有效 且 非连续帧时，使用 RollPredictor 的预测旋转矩阵
+        cv::Mat roll_predictor_R;
+        if ((!is_continuous) && s3_.roll_predictor.isValid()) {
+            auto predicted = s3_.roll_predictor.predict_posi_and_R(inter_frame_dt);
+            roll_predictor_R = predicted.second;
+        }
+
         s3_.y_axis_filter.update(
             d->stage2.pr_world_posi,
             d->stage2.pr_world_rot_mat,
             d->initial.frame_timestamp,
-            is_continuous);
+            is_continuous,
+            roll_predictor_R);
         s3_.last_valid_timestamp = d->initial.frame_timestamp;
 
         d->stage3.filtered_omega = s3_.y_axis_filter.getAngularVelocity();
@@ -247,6 +261,9 @@ void PowerRunePipeline::processStage3(DataDeque& data)
     }
 
     d->stage3.angular_velocity = s3_.y_axis_filter.getAngularVelocity();
+
+    // 每帧结束时更新 last_frame_timestamp
+    s3_.last_frame_timestamp = d->initial.frame_timestamp;
 }
 
 void PowerRunePipeline::processStage4(DataDeque& data)
