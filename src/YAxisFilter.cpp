@@ -201,10 +201,10 @@ void YAxisFilter::update(const cv::Vec3f& obs_pos, const cv::Mat& obs_rot,
                 dq.coeffs() = -dq.coeffs();
             }
             // 正确提取轴角（非小角度近似，支持任意角度精确修正）
-            float half_angle = std::acos(std::min(1.0f, dq.w()));
+            float sin_half = dq.vec().norm();              // = |sin(θ/2)|, 无抵消问题
+            float half_angle = std::atan2(sin_half, dq.w()); // atan2 比 acos 更稳健
             float angle = 2.0f * half_angle;
             Eigen::Vector3f dtheta;
-            float sin_half = std::sqrt(1.0f - dq.w() * dq.w());
             if (sin_half > 1e-8f) {
                 dtheta = angle * dq.vec() / sin_half;
             } else {
@@ -266,10 +266,10 @@ void YAxisFilter::update(const cv::Vec3f& obs_pos, const cv::Mat& obs_rot,
     }
 
     // 3. 正确提取轴角（非小角度近似，支持任意角度精确修正）
-    float half_angle = std::acos(std::min(1.0f, dq.w()));
+    float sin_half = dq.vec().norm();              // = |sin(θ/2)|, 无抵消问题
+    float half_angle = std::atan2(sin_half, dq.w()); // atan2 比 acos 更稳健
     float angle = 2.0f * half_angle;
     Eigen::Vector3f dtheta;
-    float sin_half = std::sqrt(1.0f - dq.w() * dq.w());
     if (sin_half > 1e-8f) {
         dtheta = angle * dq.vec() / sin_half;
     } else {
