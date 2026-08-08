@@ -200,7 +200,16 @@ void YAxisFilter::update(const cv::Vec3f& obs_pos, const cv::Mat& obs_rot,
             if (dq.w() < 0.0f) {
                 dq.coeffs() = -dq.coeffs();
             }
-            Eigen::Vector3f dtheta = 2.0f * dq.vec();
+            // 正确提取轴角（非小角度近似，支持任意角度精确修正）
+            float half_angle = std::acos(std::min(1.0f, dq.w()));
+            float angle = 2.0f * half_angle;
+            Eigen::Vector3f dtheta;
+            float sin_half = std::sqrt(1.0f - dq.w() * dq.w());
+            if (sin_half > 1e-8f) {
+                dtheta = angle * dq.vec() / sin_half;
+            } else {
+                dtheta = Eigen::Vector3f::Zero();
+            }
             Eigen::Matrix3f R_temp = q_temp.toRotationMatrix();
             Eigen::Vector3f y_axis = R_temp.col(1);
             float spin_scalar = dtheta.dot(y_axis);
@@ -256,8 +265,16 @@ void YAxisFilter::update(const cv::Vec3f& obs_pos, const cv::Mat& obs_rot,
         dq.coeffs() = -dq.coeffs();  // 取反，保持 w>0
     }
 
-    // 3. 提取三维轴角误差（假设小角度，直接取虚部*2）
-    Eigen::Vector3f dtheta = 2.0f * dq.vec();  // 此时 dq 已是单位四元数
+    // 3. 正确提取轴角（非小角度近似，支持任意角度精确修正）
+    float half_angle = std::acos(std::min(1.0f, dq.w()));
+    float angle = 2.0f * half_angle;
+    Eigen::Vector3f dtheta;
+    float sin_half = std::sqrt(1.0f - dq.w() * dq.w());
+    if (sin_half > 1e-8f) {
+        dtheta = angle * dq.vec() / sin_half;
+    } else {
+        dtheta = Eigen::Vector3f::Zero();
+    }
 
     // 4. 提取当前估计的物体 Y 轴在世界坐标系下的方向（旋转矩阵的第二列）
     Eigen::Matrix3f R_est = q_est_.toRotationMatrix();

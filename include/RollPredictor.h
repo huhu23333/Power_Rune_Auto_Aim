@@ -36,7 +36,7 @@ public:
      * @param correction_window 修正偏置计算所用的最新数据点数（不超过 min_data_points）
      */
     RollPredictor(float max_time_window = 5.0f, int min_data_points = 20,
-                  float queue_time_threshold = 1.0f, int correction_window = 3);
+                  float queue_time_threshold = 1.0f, int correction_window = 5);
 
     /**
      * @brief 输入观测 roll 值和时间戳，内部做 unwrap 连续化、维护队列、执行拟合。

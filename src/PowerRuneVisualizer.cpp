@@ -205,7 +205,7 @@ void PowerRuneVisualizer::render(Mat& image,
         );
     }
 
-    // // 5. 绘制预测位姿：白色五边形(不绘制) + CMY 三轴(细线)
+    // // 5. 绘制滤波器预测位姿：白色五边形(不绘制) + CMY 三轴(细线)
     // if (!data.filtered_pose.filter_predicted_R.empty()) {
     //     drawPoseAxes(
     //         image, data.filtered_pose.filtered_pos, data.filtered_pose.filter_predicted_R,
