@@ -15,10 +15,10 @@ RollPredictor::RollPredictor(float max_time_window, int min_data_points)
 void RollPredictor::resetState()
 {
     queue_.clear();
-    a_fitted_     = 0.0f;
-    omega_fitted_ = 0.0f;
-    o_t_fitted_   = 0.0f;
+    big_params_   = BigParams();
+    small_params_ = SmallParams();
     fit_valid_    = false;
+    fit_method_   = FitMethod::BIG;
     first_update_ = true;
     continuous_roll_ = 0.0f;
     last_signed_roll_   = 0.0f;
@@ -100,7 +100,8 @@ void RollPredictor::updateWithoutData(
     if (fit_valid_ && last_update_timestamp_.time_since_epoch().count() > 0) {
         float dt = std::chrono::duration<float>(timestamp - last_update_timestamp_).count();
         if (dt > 0.0f) {
-            o_t_fitted_ += dt;
+            big_params_.o_t += dt;
+            small_params_.o_t += dt;
         }
     }
 
@@ -129,12 +130,18 @@ float RollPredictor::predict_roll(float delta_t) const
         return 0.0f;
     }
 
+    if (fit_method_ == FitMethod::SMALL) {
+        // 线性模型: r = pi/3 * (t + o_t_small)
+        float tau = delta_t + small_params_.o_t;
+        return static_cast<float>(M_PI) / 3.0f * tau * static_cast<float>(direction_);
+    }
+
     // 标准模型: r_signed = -a/ω * cos(ω*(t+o_t)) + (2.090 - a)*(t+o_t)
     // 实际输出乘以 direction_ 恢复符号
     // delta_t 可为任意实数值（正值=未来，负值=过去）
-    float tau = delta_t + o_t_fitted_;
-    float cos_term = -a_fitted_ / omega_fitted_ * std::cos(omega_fitted_ * tau);
-    float linear_term = (2.090f - a_fitted_) * tau;
+    float tau = delta_t + big_params_.o_t;
+    float cos_term = -big_params_.a / big_params_.omega * std::cos(big_params_.omega * tau);
+    float linear_term = (2.090f - big_params_.a) * tau;
     return (cos_term + linear_term) * static_cast<float>(direction_);
 }
 
@@ -152,23 +159,31 @@ std::pair<cv::Vec3f, cv::Mat> RollPredictor::predict_posi_and_R(float delta_t) c
 std::unique_ptr<std::function<std::pair<cv::Vec3f, cv::Mat>(float)>> RollPredictor::capturePredictor() const
 {
     // 捕获调用时刻的所有状态：基本类型按值，cv::Mat 深度克隆，cv::Vec3f 按值
-    float a     = a_fitted_;
-    float omega = omega_fitted_;
-    float ot    = o_t_fitted_;
+    float a     = big_params_.a;
+    float omega = big_params_.omega;
+    float ot    = big_params_.o_t;
     int   dir   = direction_;
     bool  valid = fit_valid_;
+    FitMethod method = fit_method_;
+    float ot_small  = small_params_.o_t;
     cv::Vec3f pos   = posi_;
     cv::Mat   y_axis_R = y_axis_R_.clone();  // 深度复制旋转矩阵
 
-    auto func = [a, omega, ot, dir, valid, pos, y_axis_R](float delta_t) -> std::pair<cv::Vec3f, cv::Mat> {
+    auto func = [a, omega, ot, dir, valid, method, ot_small, pos, y_axis_R](float delta_t) -> std::pair<cv::Vec3f, cv::Mat> {
         if (!valid) {
             return {cv::Vec3f(0.0f, 0.0f, 0.0f), cv::Mat::eye(3, 3, CV_32FC1)};
         }
-        // 与 predict_roll 完全一致的逻辑
-        float tau = delta_t + ot;
-        float cos_term    = -a / omega * std::cos(omega * tau);
-        float linear_term = (2.090f - a) * tau;
-        float predicted_roll = (cos_term + linear_term) * static_cast<float>(dir);
+        float predicted_roll;
+        if (method == FitMethod::SMALL) {
+            float tau = delta_t + ot_small;
+            predicted_roll = static_cast<float>(M_PI) / 3.0f * tau * static_cast<float>(dir);
+        } else {
+            // 与 predict_roll 完全一致的逻辑
+            float tau = delta_t + ot;
+            float cos_term    = -a / omega * std::cos(omega * tau);
+            float linear_term = (2.090f - a) * tau;
+            predicted_roll = (cos_term + linear_term) * static_cast<float>(dir);
+        }
 
         cv::Mat roll_R = CoordinateTransform::eulerToRotationMatrix({0.0f, 0.0f, predicted_roll});
         cv::Mat predicted_R = y_axis_R * roll_R;
@@ -253,7 +268,9 @@ void RollPredictor::performFit()
         r_values[i] = static_cast<double>(queue_[i].continuous_roll);
     }
 
-    // ======== 第一阶段：粗搜索 ========
+    // ============================================================
+    // 拟合 "big" 模型 (非线性)
+    // ============================================================
 
     // ω 的绝对约束
     constexpr double OMEGA_MIN = 1.884;
@@ -284,10 +301,10 @@ void RollPredictor::performFit()
     constexpr double A_MIN = 0.780;
     constexpr double A_MAX = 1.045;
 
-    double best_a     = 0.0;
-    double best_omega = 0.0;
-    double best_ot    = 0.0;
-    double best_rmse  = std::numeric_limits<double>::max();
+    double big_best_a     = 0.0;
+    double big_best_omega = 0.0;
+    double big_best_ot    = 0.0;
+    double big_best_rmse  = std::numeric_limits<double>::max();
 
     for (double omega = OMEGA_MIN; omega <= OMEGA_MAX + 1e-9; omega += OMEGA_STEP) {
         for (double ot = ot_lower; ot <= ot_upper + 1e-9; ot += OT_STEP) {
@@ -322,33 +339,45 @@ void RollPredictor::performFit()
             }
             double rmse = std::sqrt(sum_sq / static_cast<double>(N));
 
-            if (rmse < best_rmse) {
-                best_rmse  = rmse;
-                best_a     = a;
-                best_omega = omega;
-                best_ot    = ot;
+            if (rmse < big_best_rmse) {
+                big_best_rmse  = rmse;
+                big_best_a     = a;
+                big_best_omega = omega;
+                big_best_ot    = ot;
             }
         }
     }
 
-    if (best_rmse >= std::numeric_limits<double>::max()) {
-        fit_valid_ = false;
+    bool big_valid = (big_best_rmse < std::numeric_limits<double>::max());
+
+    // ======== 使用 big 模型，第二阶段：Ceres 精化 ========
+
+    if (!big_valid) {
+        // big 完全无效，直接使用 small 模型（先拟合 small）
+        double sum_t_small = 0.0, sum_r_small = 0.0;
+        for (size_t i = 0; i < N; ++i) {
+            sum_t_small += t_values[i];
+            sum_r_small += r_values[i];
+        }
+        double small_o_t = (3.0 / M_PI) * (sum_r_small / static_cast<double>(N))
+                         - (sum_t_small / static_cast<double>(N));
+        fit_method_       = FitMethod::SMALL;
+        small_params_.o_t = static_cast<float>(small_o_t);
+        fit_valid_        = true;
         return;
     }
 
-    // ======== 第二阶段：Ceres 精化 ========
-
     // 缩小搜索范围：粗最优值周围 ± 步长 * 2，同时限制在原始边界内
-    double omega_lower = std::max(OMEGA_MIN, best_omega - OMEGA_STEP * 2);
-    double omega_upper = std::min(OMEGA_MAX, best_omega + OMEGA_STEP * 2);
-    double ot_lower_ref = std::max(ot_lower, best_ot - OT_STEP * 2);
-    double ot_upper_ref = std::min(ot_upper, best_ot + OT_STEP * 2);
+    double omega_lower = std::max(OMEGA_MIN, big_best_omega - OMEGA_STEP * 2);
+    double omega_upper = std::min(OMEGA_MAX, big_best_omega + OMEGA_STEP * 2);
+    double ot_lower_ref = std::max(ot_lower, big_best_ot - OT_STEP * 2);
+    double ot_upper_ref = std::min(ot_upper, big_best_ot + OT_STEP * 2);
 
     ceres::Problem problem;
 
-    double a_ref     = best_a;
-    double omega_ref = best_omega;
-    double ot_ref    = best_ot;
+    double a_ref     = big_best_a;
+    double omega_ref = big_best_omega;
+    double ot_ref    = big_best_ot;
 
     for (size_t i = 0; i < N; ++i) {
         problem.AddResidualBlock(
@@ -374,17 +403,65 @@ void RollPredictor::performFit()
     ceres::Solver::Summary summary;
     ceres::Solve(options, &problem, &summary);
 
-    if (summary.termination_type == ceres::CONVERGENCE ||
-        summary.termination_type == ceres::NO_CONVERGENCE) {
-        a_fitted_     = static_cast<float>(a_ref);
-        omega_fitted_ = static_cast<float>(omega_ref);
-        o_t_fitted_   = static_cast<float>(ot_ref);
-        fit_valid_    = true;
+    // 取 Ceres 精化后的参数（失败时回退粗搜索）
+    double big_final_a     = a_ref;
+    double big_final_omega = omega_ref;
+    double big_final_ot    = ot_ref;
+    if (!(summary.termination_type == ceres::CONVERGENCE ||
+          summary.termination_type == ceres::NO_CONVERGENCE)) {
+        big_final_a     = big_best_a;
+        big_final_omega = big_best_omega;
+        big_final_ot    = big_best_ot;
+    }
+
+    // ============================================================
+    // 用 Ceres 精化后参数计算 big 模型的 RMSE
+    // ============================================================
+
+    double big_refined_sum_sq = 0.0;
+    for (size_t i = 0; i < N; ++i) {
+        double tau = t_values[i] + big_final_ot;
+        double r_pred = -big_final_a / big_final_omega * std::cos(big_final_omega * tau)
+                      + (2.090 - big_final_a) * tau;
+        double err = r_values[i] - r_pred;
+        big_refined_sum_sq += err * err;
+    }
+    double big_refined_rmse = std::sqrt(big_refined_sum_sq / static_cast<double>(N));
+
+    // ============================================================
+    // 拟合 "small" 模型 (线性 y = pi/3 * (t + o_t_small))
+    // ============================================================
+    // 闭式解: o_t_small = (3/π) * (Σr_i / N) - (Σt_i / N)
+
+    double sum_t = 0.0, sum_r = 0.0;
+    for (size_t i = 0; i < N; ++i) {
+        sum_t += t_values[i];
+        sum_r += r_values[i];
+    }
+    double small_o_t = (3.0 / M_PI) * (sum_r / static_cast<double>(N)) - (sum_t / static_cast<double>(N));
+
+    double small_sum_sq = 0.0;
+    const double PI_OVER_3 = M_PI / 3.0;
+    for (size_t i = 0; i < N; ++i) {
+        double r_pred = PI_OVER_3 * (t_values[i] + small_o_t);
+        double err = r_values[i] - r_pred;
+        small_sum_sq += err * err;
+    }
+    double small_rmse = std::sqrt(small_sum_sq / static_cast<double>(N));
+
+    // ============================================================
+    // 比较两个模型，选择 MSE (即 RMSE) 更小者
+    // ============================================================
+
+    if (small_rmse < big_refined_rmse) {
+        fit_method_       = FitMethod::SMALL;
+        small_params_.o_t = static_cast<float>(small_o_t);
+        fit_valid_        = true;
     } else {
-        // Ceres 失败，回退到粗搜索结果
-        a_fitted_     = static_cast<float>(best_a);
-        omega_fitted_ = static_cast<float>(best_omega);
-        o_t_fitted_   = static_cast<float>(best_ot);
-        fit_valid_    = true;
+        fit_method_     = FitMethod::BIG;
+        big_params_.a   = static_cast<float>(big_final_a);
+        big_params_.omega = static_cast<float>(big_final_omega);
+        big_params_.o_t = static_cast<float>(big_final_ot);
+        fit_valid_      = true;
     }
 }

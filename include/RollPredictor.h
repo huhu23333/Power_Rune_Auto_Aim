@@ -13,7 +13,9 @@
  * @brief 基于历史 roll 角数据的预测器，用于预测未来绕物体 Y 轴的旋转角度。
  *
  * 输入：欧拉角中的 roll 分量（范围 [-π, π]），内部自动做相位连续化 (unwrap)。
- * 模型：r(t) = sign * (-a/omega * cos(omega*(t+o_t)) + (2.090 - a)*(t+o_t))
+ * 支持两种拟合模型，自动选择 MSE 更小者：
+ *   - "big"   : r(t) = sign * (-a/omega * cos(omega*(t+o_t)) + (2.090 - a)*(t+o_t))
+ *   - "small" : r(t) = sign * pi/3 * (t + o_t)
  * 其中 t=0 对应当前时刻，a、omega、o_t 为拟合参数，sign = ±1 由角速度方向决定。
  *
  * 使用方式：
@@ -24,6 +26,9 @@
 class RollPredictor
 {
 public:
+    /// 拟合方法类型
+    enum class FitMethod { BIG, SMALL };
+
     /**
      * @brief 构造函数
      * @param max_time_window  队列中数据的最长保留时间（秒）
@@ -81,19 +86,42 @@ public:
     bool isValid() const { return fit_valid_; }
 
     /**
-     * @brief 获取拟合参数 a
+     * @brief 获取当前使用的拟合方法
+     * @return FitMethod::BIG 表示非线性模型，FitMethod::SMALL 表示线性模型
      */
-    float getA() const { return a_fitted_; }
+    FitMethod getFitMethod() const { return fit_method_; }
 
     /**
-     * @brief 获取拟合参数 omega
+     * @brief 获取当前拟合方法名称字符串
+     * @return "big" 或 "small"
      */
-    float getOmega() const { return omega_fitted_; }
+    const char* getFitMethodName() const {
+        return fit_method_ == FitMethod::BIG ? "big" : "small";
+    }
+
+    // ==================== 拟合参数结构体 ====================
+
+    /// big 模型参数: r(t) = sign * (-a/omega * cos(omega*(t+o_t)) + (2.090 - a)*(t+o_t))
+    struct BigParams {
+        float a     = 0.0f;
+        float omega = 0.0f;
+        float o_t   = 0.0f;
+    };
+
+    /// small 模型参数: r(t) = sign * pi/3 * (t + o_t)
+    struct SmallParams {
+        float o_t = 0.0f;
+    };
 
     /**
-     * @brief 获取拟合参数 o_t (时间偏移)
+     * @brief 获取 big 模型拟合参数（值拷贝，线程安全）
      */
-    float getO_t() const { return o_t_fitted_; }
+    BigParams getBigParams() const { return big_params_; }
+
+    /**
+     * @brief 获取 small 模型拟合参数（值拷贝，线程安全）
+     */
+    SmallParams getSmallParams() const { return small_params_; }
 
     /**
      * @brief 设置旋转方向（正转 +1，反转 -1）
@@ -142,10 +170,12 @@ private:
     int min_data_points_;
 
     // 拟合参数
-    float a_fitted_     = 0.0f;
-    float omega_fitted_ = 0.0f;
-    float o_t_fitted_   = 0.0f;
-    bool  fit_valid_    = false;
+    BigParams  big_params_;
+    SmallParams small_params_;
+    bool       fit_valid_    = false;
+
+    // 当前使用的拟合方法
+    FitMethod fit_method_ = FitMethod::BIG;
 
     // 相位连续化 (unwrap) 状态（仿照 YAxisFilter 的 jump_a_ 机制）
     float last_signed_roll_    = 0.0f;
@@ -173,7 +203,7 @@ private:
     void resetState();
 
     /**
-     * @brief 执行最小二乘拟合，结果存入 a_fitted_, omega_fitted_, fit_valid_
+     * @brief 执行最小二乘拟合，结果存入 big_params_, small_params_, fit_valid_
      */
     void performFit();
 };

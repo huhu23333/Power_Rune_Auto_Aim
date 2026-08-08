@@ -4,6 +4,7 @@
 #include "PowerRunePoseSolver.h"
 #include "CoordinateTransform.h"
 #include "YoloPoseInfer.h"
+#include "RollPredictor.h"
 
 #include <opencv2/opencv.hpp>
 #include <array>
@@ -45,10 +46,10 @@ struct VisualizationData {
     // ---- Roll 预测器数据(来自RollPredictor) ----
     struct RollPredictorData {
         bool  fit_valid    = false;
-        float a_fitted     = 0.0f;
-        float omega_fitted = 0.0f;
-        float o_t_fitted   = 0.0f;
+        RollPredictor::BigParams   big_params;
+        RollPredictor::SmallParams small_params;
         int   direction    = 1;
+        std::string fit_method;   // "big" 或 "small"
 
         // 可视化曲线数据
         std::vector<std::pair<float, float>> fitted_curve;

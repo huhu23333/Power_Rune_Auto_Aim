@@ -442,4 +442,5 @@ CMakeFiles/power_rune_tracker_demo.dir/src/PowerRuneVisualizer.cpp.o: \
  /usr/include/openvino/runtime/properties.hpp \
  /usr/include/openvino/runtime/remote_context.hpp \
  /usr/include/openvino/runtime/remote_tensor.hpp \
- /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/CoordinateTransform.h
+ /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/CoordinateTransform.h \
+ /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/RollPredictor.h

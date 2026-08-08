@@ -234,10 +234,10 @@ void PowerRunePipeline::processStage3(DataDeque& data)
     }
 
     d->stage3.fit_valid    = s3_.roll_predictor.isValid();
-    d->stage3.a_fitted     = s3_.roll_predictor.getA();
-    d->stage3.omega_fitted = s3_.roll_predictor.getOmega();
-    d->stage3.o_t_fitted   = s3_.roll_predictor.getO_t();
+    d->stage3.big_params   = s3_.roll_predictor.getBigParams();
+    d->stage3.small_params = s3_.roll_predictor.getSmallParams();
     d->stage3.direction    = s3_.roll_predictor.getDirection();
+    d->stage3.fit_method   = s3_.roll_predictor.getFitMethodName();
 
     if (s3_.roll_predictor.isValid()) {
         s3_.roll_predictor.getVisualizationPoints(
@@ -294,10 +294,10 @@ void PowerRunePipeline::processStage4(DataDeque& data)
     }
 
     vis_data.roll_predictor.fit_valid    = d->stage3.fit_valid;
-    vis_data.roll_predictor.a_fitted     = d->stage3.a_fitted;
-    vis_data.roll_predictor.omega_fitted = d->stage3.omega_fitted;
-    vis_data.roll_predictor.o_t_fitted   = d->stage3.o_t_fitted;
+    vis_data.roll_predictor.big_params   = d->stage3.big_params;
+    vis_data.roll_predictor.small_params = d->stage3.small_params;
     vis_data.roll_predictor.direction    = d->stage3.direction;
+    vis_data.roll_predictor.fit_method   = d->stage3.fit_method;
     vis_data.roll_predictor.fitted_curve = d->stage3.fitted_curve;
     vis_data.roll_predictor.raw_points   = d->stage3.raw_points;
 

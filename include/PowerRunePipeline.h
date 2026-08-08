@@ -70,10 +70,10 @@ struct PipelineData {
         float filtered_euler_roll = 0.0f;
         float angular_velocity    = 0.0f;
         bool  fit_valid    = false;
-        float a_fitted     = 0.0f;
-        float omega_fitted = 0.0f;
-        float o_t_fitted   = 0.0f;
+        RollPredictor::BigParams   big_params;
+        RollPredictor::SmallParams small_params;
         int   direction    = 1;
+        std::string fit_method;   // "big" 或 "small"
         std::vector<std::pair<float, float>> fitted_curve;
         std::vector<std::pair<float, float>> raw_points;
         std::unique_ptr<std::function<std::pair<cv::Vec3f, cv::Mat>(float)>> predictor_lambda;

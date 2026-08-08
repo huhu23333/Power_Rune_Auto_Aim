@@ -2716,7 +2716,8 @@ CMakeFiles/power_rune_tracker_demo.dir/src/PowerRuneVisualizer.cpp.o: ../src/Pow
   /usr/include/openvino/runtime/properties.hpp \
   /usr/include/openvino/runtime/remote_context.hpp \
   /usr/include/openvino/runtime/remote_tensor.hpp \
-  ../include/CoordinateTransform.h
+  ../include/CoordinateTransform.h \
+  ../include/RollPredictor.h
 
 CMakeFiles/power_rune_tracker_demo.dir/src/RollPredictor.cpp.o: ../src/RollPredictor.cpp \
   /usr/include/stdc-predef.h \
