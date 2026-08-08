@@ -17,419 +17,14 @@ static const DistortionCoefficients distortion{0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
 static const float conf_threshold = 0.5f;
 
 
-// ==================== 阶段1：推理 ====================
+// ==================== 构造 ====================
 
-void PowerRunePipeline::Stage1::start(std::vector<PipelineData*>& d_list)
-{
-    if (!idle.load()) {
-        throw std::runtime_error("Stage1::start: stage is not idle");
-    }
-    {
-        std::lock_guard<std::mutex> lock(mtx);
-        data_list = d_list;
-        idle.store(false);
-    }
-    cv.notify_one();
-}
-
-bool PowerRunePipeline::Stage1::isIdle() const
-{
-    return idle.load();
-}
-
-void PowerRunePipeline::Stage1::run()
-{
-    while (true) {
-        std::unique_lock<std::mutex> lock(mtx);
-        cv.wait(lock, [this]() { return !idle.load() || exit_flag; });
-        if (exit_flag) return;
-
-        std::vector<PipelineData*> local_data_list = data_list;
-        lock.unlock();
-
-        std::vector<cv::Mat> frames;
-        frames.reserve(local_data_list.size());
-        for (auto* d : local_data_list) {
-            frames.push_back(d->initial.frame);
-        }
-
-        std::vector<std::vector<PoseDetection>> batch_results =
-            infer_p->infer(frames, conf_threshold);
-
-        for (size_t i = 0; i < local_data_list.size(); ++i) {
-            local_data_list[i]->stage1.detections = batch_results[i];
-        }
-
-        idle.store(true);
-    }
-}
-
-
-// ==================== 阶段2：位姿解算 + 坐标转换 ====================
-
-void PowerRunePipeline::Stage2::start(PipelineData& d)
-{
-    if (!idle.load()) {
-        throw std::runtime_error("Stage2::start: stage is not idle");
-    }
-    {
-        std::lock_guard<std::mutex> lock(mtx);
-        data = &d;
-        idle.store(false);
-    }
-    cv.notify_one();
-}
-
-bool PowerRunePipeline::Stage2::isIdle() const
-{
-    return idle.load();
-}
-
-void PowerRunePipeline::Stage2::run()
-{
-    while (true) {
-        std::unique_lock<std::mutex> lock(mtx);
-        cv.wait(lock, [this]() { return !idle.load() || exit_flag; });
-        if (exit_flag) return;
-
-        PipelineData* d = data;
-        lock.unlock();
-
-        coord_transform.updateCamOrientation(
-            d->initial.cam_yaw, d->initial.cam_pitch, d->initial.cam_roll);
-        coord_transform.updateCamPosition(
-            d->initial.cam_x, d->initial.cam_y, d->initial.cam_z);
-
-        d->stage2.combined_pose =
-            pose_solver.estimateCombinedPose(d->stage1.detections);
-        d->stage2.rotation_counts = d->stage2.combined_pose.rotation_counts;
-
-        if (d->stage2.combined_pose.valid()) {
-            d->stage2.pose_valid = true;
-            d->stage2.pr_world_posi =
-                coord_transform.pnpTvecToWorldPosi(d->stage2.combined_pose.tvec);
-            d->stage2.pr_world_euler =
-                coord_transform.pnpRvecToWorldEuler(d->stage2.combined_pose.rvec);
-            d->stage2.pr_world_rot_mat =
-                CoordinateTransform::eulerToRotationMatrix(d->stage2.pr_world_euler);
-        } else {
-            d->stage2.pose_valid = false;
-        }
-
-        idle.store(true);
-    }
-}
-
-
-// ==================== 阶段3：滤波 + 预测 ====================
-
-void PowerRunePipeline::Stage3::start(PipelineData& d)
-{
-    if (!idle.load()) {
-        throw std::runtime_error("Stage3::start: stage is not idle");
-    }
-    {
-        std::lock_guard<std::mutex> lock(mtx);
-        data = &d;
-        idle.store(false);
-    }
-    cv.notify_one();
-}
-
-bool PowerRunePipeline::Stage3::isIdle() const
-{
-    return idle.load();
-}
-
-void PowerRunePipeline::Stage3::run()
-{
-    while (true) {
-        std::unique_lock<std::mutex> lock(mtx);
-        cv.wait(lock, [this]() { return !idle.load() || exit_flag; });
-        if (exit_flag) return;
-
-        PipelineData* d = data;
-        lock.unlock();
-
-        if (d->stage2.pose_valid) {
-            float time_diff = std::chrono::duration<float>(
-                d->initial.frame_timestamp - last_valid_timestamp).count();
-            bool is_continuous = time_diff < 0.05f;
-            y_axis_filter.update(
-                d->stage2.pr_world_posi,
-                d->stage2.pr_world_rot_mat,
-                d->initial.frame_timestamp,
-                is_continuous);
-            last_valid_timestamp = d->initial.frame_timestamp;
-
-            d->stage3.filtered_omega = y_axis_filter.getAngularVelocity();
-            d->stage3.jump_a         = y_axis_filter.getJumpA();
-            d->stage3.flip           = y_axis_filter.getFlip();
-            d->stage3.filtered_pos   = y_axis_filter.getPosition();
-            d->stage3.filtered_R     = y_axis_filter.getRotation(true);
-            d->stage3.filter_predicted_R    = y_axis_filter.predictRotation(0.3f, true);
-            d->stage3.filtered_rotation_counts = y_axis_filter.processRotationCounts(
-                d->stage2.rotation_counts);
-
-            if (d->stage3.filtered_omega > 0.0f) {
-                roll_predictor.setDirection(1);
-            } else if (d->stage3.filtered_omega < 0.0f) {
-                roll_predictor.setDirection(-1);
-            }
-
-            cv::Vec3f filtered_posi = y_axis_filter.getPosition();
-            cv::Vec3f filtered_euler = CoordinateTransform::rotationMatrixToEuler(
-                y_axis_filter.getRotation(true));
-            d->stage3.filtered_euler_roll = filtered_euler[2];
-            cv::Mat filtered_y_axis_R = CoordinateTransform::eulerToRotationMatrix(filtered_euler[0], filtered_euler[1], 0.0f);
-            roll_predictor.update(filtered_euler[2], d->initial.frame_timestamp, filtered_posi, filtered_y_axis_R);
-        } else {
-            float time_since_valid = std::chrono::duration<float>(
-                d->initial.frame_timestamp - last_valid_timestamp).count();
-            if (time_since_valid > 3.0f) {
-                y_axis_filter.reset();
-                roll_predictor.reset();
-            } else {
-                roll_predictor.updateWithoutData(d->initial.frame_timestamp);
-            }
-        }
-
-        d->stage3.fit_valid    = roll_predictor.isValid();
-        d->stage3.a_fitted     = roll_predictor.getA();
-        d->stage3.omega_fitted = roll_predictor.getOmega();
-        d->stage3.o_t_fitted   = roll_predictor.getO_t();
-        d->stage3.direction    = roll_predictor.getDirection();
-
-        if (roll_predictor.isValid()) {
-            roll_predictor.getVisualizationPoints(
-                d->stage3.fitted_curve,
-                d->stage3.raw_points);
-            d->stage3.predictor_prediction = roll_predictor.predict_posi_and_R(0.3f);
-        }
-
-        idle.store(true);
-    }
-}
-
-
-// ==================== 阶段4：可视化绘制 ====================
-
-void PowerRunePipeline::Stage4::start(PipelineData& d)
-{
-    if (!idle.load()) {
-        throw std::runtime_error("Stage4::start: stage is not idle");
-    }
-    {
-        std::lock_guard<std::mutex> lock(mtx);
-        data = &d;
-        idle.store(false);
-    }
-    cv.notify_one();
-}
-
-bool PowerRunePipeline::Stage4::isIdle() const
-{
-    return idle.load();
-}
-
-void PowerRunePipeline::Stage4::run()
-{
-    while (true) {
-        std::unique_lock<std::mutex> lock(mtx);
-        cv.wait(lock, [this]() { return !idle.load() || exit_flag; });
-        if (exit_flag) return;
-
-        PipelineData* d = data;
-        lock.unlock();
-
-        coord_transform.updateCamOrientation(
-            d->initial.cam_yaw, d->initial.cam_pitch, d->initial.cam_roll);
-        coord_transform.updateCamPosition(
-            d->initial.cam_x, d->initial.cam_y, d->initial.cam_z);
-
-        VisualizationData vis_data;
-        vis_data.detection.detections = d->stage1.detections;
-
-        if (d->stage2.pose_valid) {
-            vis_data.raw_pose.world_pos     = d->stage2.pr_world_posi;
-            vis_data.raw_pose.world_euler   = d->stage2.pr_world_euler;
-            vis_data.raw_pose.world_tvec    = d->stage2.combined_pose.tvec;
-            vis_data.raw_pose.world_rot_mat = d->stage2.pr_world_rot_mat;
-        }
-
-        vis_data.filtered_pose.filtered_omega = d->stage3.filtered_omega;
-        vis_data.filtered_pose.jump_a         = d->stage3.jump_a;
-        vis_data.filtered_pose.flip           = d->stage3.flip;
-        vis_data.filtered_pose.filtered_pos   = d->stage3.filtered_pos;
-        vis_data.filtered_pose.filtered_R     = d->stage3.filtered_R;
-        vis_data.filtered_pose.filter_predicted_R    = d->stage3.filter_predicted_R;
-        vis_data.filtered_pose.cube_rotation_counts = d->stage3.filtered_rotation_counts;
-
-        // 计算目标位置可视化点
-        if (d->stage2.pose_valid && !d->stage3.filtered_rotation_counts.empty()) {
-            vis_data.filtered_cube_points = TargetPositionCalculator::calculate(
-                d->stage3.filtered_pos,
-                d->stage3.filtered_R,
-                d->stage3.filtered_rotation_counts);
-        }
-        if (d->stage3.fit_valid && !d->stage3.filtered_rotation_counts.empty()) {
-            vis_data.predictor_cube_points = TargetPositionCalculator::calculate(
-                d->stage3.predictor_prediction.first,
-                d->stage3.predictor_prediction.second,
-                d->stage3.filtered_rotation_counts);
-        }
-
-        vis_data.roll_predictor.fit_valid    = d->stage3.fit_valid;
-        vis_data.roll_predictor.a_fitted     = d->stage3.a_fitted;
-        vis_data.roll_predictor.omega_fitted = d->stage3.omega_fitted;
-        vis_data.roll_predictor.o_t_fitted   = d->stage3.o_t_fitted;
-        vis_data.roll_predictor.direction    = d->stage3.direction;
-        vis_data.roll_predictor.fitted_curve = d->stage3.fitted_curve;
-        vis_data.roll_predictor.raw_points   = d->stage3.raw_points;
-        vis_data.roll_predictor.predictor_prediction = d->stage3.predictor_prediction;
-
-        cv::Mat display = d->initial.frame.clone();
-        visualizer.render(display, vis_data,
-            coord_transform,
-            pose_solver);
-
-        d->stage4.display = std::move(display);
-        d->stage4.detection_count = d->stage1.detections.size();
-
-        idle.store(true);
-    }
-}
-
-
-// ==================== 调度器线程（正序：阶段1→2→3→4） ====================
-
-void PowerRunePipeline::schedulerLoop()
-{
-    while (!scheduler_exit_.load()) {
-        bool any_work = false;
-
-        // ---- 阶段1 ----
-        if (stage1_.isIdle()) {
-            // 将阶段1批量处理完的数据推入 inter_queues_[0]
-            for (auto& d : stage1_batch_) {
-                inter_queues_[0].push_back(std::move(d));
-            }
-            stage1_batch_.clear();
-
-            // 尝试从输入队列取数据给阶段1（最多 MAX_STAGE1_BATCH 条）
-            if (inter_queues_[0].size() < (size_t)max_queue_size_) {
-                std::vector<std::unique_ptr<PipelineData>> batch;
-                {
-                    std::unique_lock<std::mutex> lk(input_mtx_);
-                    size_t count = std::min(
-                        input_queue_.size(),
-                        (size_t)MAX_STAGE1_BATCH);
-                    for (size_t i = 0; i < count; ++i) {
-                        batch.push_back(std::move(input_queue_.front()));
-                        input_queue_.pop_front();
-                    }
-                } // unlock
-                if (!batch.empty()) {
-                    input_cv_.notify_one();
-
-                    // 构建原始指针列表传给 stage1
-                    std::vector<PipelineData*> ptrs;
-                    ptrs.reserve(batch.size());
-                    for (auto& d : batch) {
-                        ptrs.push_back(d.get());
-                    }
-                    stage1_batch_ = std::move(batch);
-                    stage1_.start(ptrs);
-                    any_work = true;
-                }
-            }
-        }
-
-        // ---- 阶段2 ----
-        if (stage2_.isIdle()) {
-            // 将阶段2处理中数据推入 inter_queues_[1]
-            if (in_flight_[0]) {
-                inter_queues_[1].push_back(std::move(in_flight_[0]));
-            }
-
-            // 尝试从 inter_queues_[0] 取数据给阶段2
-            if (inter_queues_[1].size() < (size_t)max_queue_size_
-                && !inter_queues_[0].empty()) {
-                in_flight_[0] = std::move(inter_queues_[0].front());
-                inter_queues_[0].pop_front();
-                stage2_.start(*in_flight_[0]);
-                any_work = true;
-            }
-        }
-
-        // ---- 阶段3 ----
-        if (stage3_.isIdle()) {
-            // 将阶段3处理中数据推入 inter_queues_[2]
-            if (in_flight_[1]) {
-                inter_queues_[2].push_back(std::move(in_flight_[1]));
-            }
-
-            // 尝试从 inter_queues_[1] 取数据给阶段3
-            if (inter_queues_[2].size() < (size_t)max_queue_size_
-                && !inter_queues_[1].empty()) {
-                in_flight_[1] = std::move(inter_queues_[1].front());
-                inter_queues_[1].pop_front();
-                stage3_.start(*in_flight_[1]);
-                any_work = true;
-            }
-        }
-
-        // ---- 阶段4 ----
-        if (stage4_.isIdle()) {
-            // 将阶段4处理中数据推入输出队列
-            if (in_flight_[2]) {
-                {
-                    std::lock_guard<std::mutex> lk(output_mtx_);
-                    output_queue_.push_back(std::move(in_flight_[2]));
-                }
-            }
-
-            // 尝试从 inter_queues_[2] 取数据给阶段4
-            {
-                std::lock_guard<std::mutex> lk(output_mtx_);
-                if (output_queue_.size() < (size_t)max_queue_size_
-                    && !inter_queues_[2].empty()) {
-                    in_flight_[2] = std::move(inter_queues_[2].front());
-                    inter_queues_[2].pop_front();
-                    stage4_.start(*in_flight_[2]);
-                    any_work = true;
-                }
-            }
-        }
-
-        // 将各队列长度写入原子变量（在 sleep 前）
-        {
-            std::lock_guard<std::mutex> lk(input_mtx_);
-            queue_sizes_[0].store(static_cast<int>(input_queue_.size()));
-        }
-        queue_sizes_[1].store(static_cast<int>(inter_queues_[0].size()));
-        queue_sizes_[2].store(static_cast<int>(inter_queues_[1].size()));
-        queue_sizes_[3].store(static_cast<int>(inter_queues_[2].size()));
-        {
-            std::lock_guard<std::mutex> lk(output_mtx_);
-            queue_sizes_[4].store(static_cast<int>(output_queue_.size()));
-        }
-
-        // 避免忙等
-        if (!any_work) {
-            std::this_thread::sleep_for(std::chrono::microseconds(100));
-        }
-    }
-}
-
-
-// ==================== 构造 / 析构 ====================
-
-PowerRunePipeline::PowerRunePipeline(int max_queue_size, float max_delay_seconds)
-    : max_queue_size_(max_queue_size)
+PowerRunePipeline::PowerRunePipeline(const std::array<int, NUM_QUEUES>& queue_max_sizes,
+                                     float max_delay_seconds)
+    : queue_max_sizes_(queue_max_sizes)
     , max_delay_seconds_(max_delay_seconds)
-    , stage2_(intrinsics, distortion)
-    , stage4_(intrinsics, distortion)
+    , s2_(intrinsics, distortion)
+    , s4_(intrinsics, distortion)
 {
     // 初始化 YoloPoseInfer
     if (FILE* f = fopen(ONNX_MODEL_PATH.c_str(), "r")) {
@@ -440,65 +35,339 @@ PowerRunePipeline::PowerRunePipeline(int max_queue_size, float max_delay_seconds
     }
     std::string device = "GPU";
     float local_conf = 0.5f;
-    stage1_.infer_p = std::make_unique<YoloPoseInfer>(ONNX_MODEL_PATH, device);
+    s1_.infer_p = std::make_unique<YoloPoseInfer>(ONNX_MODEL_PATH, device);
     std::cout << "========================================" << std::endl;
     std::cout << "YOLO-pose Model" << std::endl;
     std::cout << "----------------------------------------" << std::endl;
     std::cout << "    Model: " << ONNX_MODEL_PATH << std::endl;
     std::cout << "    Device: " << device << std::endl;
     std::cout << "    Confidence threshold: " << local_conf << std::endl;
-    std::cout << "    Max queue size: " << max_queue_size_ << std::endl;
+    std::cout << "    Queue max sizes: ["
+              << queue_max_sizes_[0] << ", "
+              << queue_max_sizes_[1] << ", "
+              << queue_max_sizes_[2] << ", "
+              << queue_max_sizes_[3] << ", "
+              << queue_max_sizes_[4] << "]" << std::endl;
     std::cout << "    Max delay: " << max_delay_seconds_ << "s" << std::endl;
     std::cout << "========================================" << std::endl;
 
-    // 先启动各阶段工作线程
-    stage1_.worker = std::thread(&Stage1::run, &stage1_);
-    stage2_.worker = std::thread(&Stage2::run, &stage2_);
-    stage3_.worker = std::thread(&Stage3::run, &stage3_);
-    stage4_.worker = std::thread(&Stage4::run, &stage4_);
+    // ---- 阶段1：推理 ----
+    {
+        PipelineStage<DataDeque>::Config cfg;
+        cfg.input_queue  = &input_queue_;
+        cfg.output_queue = &inter_queues_[0];
+        cfg.input_mtx    = &input_mtx_;
+        cfg.input_cv     = &input_cv_;
+        cfg.max_batch    = MAX_STAGE1_BATCH;
+        cfg.output_max   = queue_max_sizes_[1];
+        cfg.process_fn   = [this](DataDeque& data) { processStage1(data); };
+        cfg.on_done      = [this]() { wakeScheduler(); };
+
+        stage1_.launch(cfg);
+    }
+
+
+    // ---- 阶段2：位姿解算 + 坐标转换 ----
+    {
+        PipelineStage<DataDeque>::Config cfg;
+        cfg.input_queue  = &inter_queues_[0];
+        cfg.output_queue = &inter_queues_[1];
+        cfg.max_batch    = 1;
+        cfg.output_max   = queue_max_sizes_[2];
+        cfg.process_fn   = [this](DataDeque& data) { processStage2(data); };
+        cfg.on_done      = [this]() { wakeScheduler(); };
+
+        stage2_.launch(cfg);
+    }
+
+
+    // ---- 阶段3：滤波 + 预测 ----
+    {
+        PipelineStage<DataDeque>::Config cfg;
+        cfg.input_queue  = &inter_queues_[1];
+        cfg.output_queue = &inter_queues_[2];
+        cfg.max_batch    = 1;
+        cfg.output_max   = queue_max_sizes_[3];
+        cfg.process_fn   = [this](DataDeque& data) { processStage3(data); };
+        cfg.on_done      = [this]() { wakeScheduler(); };
+
+        stage3_.launch(cfg);
+    }
+
+
+    // ---- 阶段4：可视化绘制 ----
+    {
+        PipelineStage<DataDeque>::Config cfg;
+        cfg.input_queue  = &inter_queues_[2];
+        cfg.output_queue = &output_queue_;
+        cfg.output_mtx   = &output_mtx_;
+        cfg.max_batch    = 1;
+        cfg.output_max   = queue_max_sizes_[4];
+        cfg.process_fn   = [this](DataDeque& data) { processStage4(data); };
+        cfg.on_done      = [this]() { wakeScheduler(); };
+
+        stage4_.launch(cfg);
+    }
 
     // 阶段线程启动后再启动调度器
     scheduler_thread_ = std::thread(&PowerRunePipeline::schedulerLoop, this);
 }
 
+
+
+// ==================== 析构 ====================
+
 PowerRunePipeline::~PowerRunePipeline()
 {
     // 通知调度器退出
     scheduler_exit_.store(true);
+    {
+        std::lock_guard<std::mutex> lock(scheduler_mtx_);
+        scheduler_should_check_ = true;
+    }
+    scheduler_cv_.notify_one();
 
-    // 通知所有阶段退出
-    {
-        std::lock_guard<std::mutex> lock(stage1_.mtx);
-        stage1_.exit_flag = true;
-    }
-    {
-        std::lock_guard<std::mutex> lock(stage2_.mtx);
-        stage2_.exit_flag = true;
-    }
-    {
-        std::lock_guard<std::mutex> lock(stage3_.mtx);
-        stage3_.exit_flag = true;
-    }
-    {
-        std::lock_guard<std::mutex> lock(stage4_.mtx);
-        stage4_.exit_flag = true;
-    }
-    stage1_.cv.notify_one();
-    stage2_.cv.notify_one();
-    stage3_.cv.notify_one();
-    stage4_.cv.notify_one();
+    // 关闭所有阶段（内部设置 exit_flag 并 join）
+    stage1_.shutdown();
+    stage2_.shutdown();
+    stage3_.shutdown();
+    stage4_.shutdown();
 
     // 等待调度器退出
     if (scheduler_thread_.joinable()) scheduler_thread_.join();
-    // 等待阶段线程退出
-    if (stage1_.worker.joinable()) stage1_.worker.join();
-    if (stage2_.worker.joinable()) stage2_.worker.join();
-    if (stage3_.worker.joinable()) stage3_.worker.join();
-    if (stage4_.worker.joinable()) stage4_.worker.join();
-
-    // unique_ptr 自动清理所有队列和数据，无需手动 delete
 }
 
+
+// ==================== 阶段处理函数 ====================
+
+void PowerRunePipeline::processStage1(DataDeque& data)
+{
+    std::vector<PipelineData*> ptrs;
+    ptrs.reserve(data.size());
+    for (auto& d : data) ptrs.push_back(d.get());
+
+    std::vector<const cv::Mat*> frame_ptrs;
+    frame_ptrs.reserve(ptrs.size());
+    for (auto* d : ptrs) frame_ptrs.push_back(&d->initial.frame);
+
+    auto batch_results = s1_.infer_p->infer(frame_ptrs, conf_threshold);
+    for (size_t i = 0; i < ptrs.size(); ++i)
+        ptrs[i]->stage1.detections = std::move(batch_results[i]);
+}
+
+void PowerRunePipeline::processStage2(DataDeque& data)
+{
+    if (data.empty()) return;
+    PipelineData* d = data.front().get();
+
+    s2_.coord_transform.updateCamOrientation(
+        d->initial.cam_yaw, d->initial.cam_pitch, d->initial.cam_roll);
+    s2_.coord_transform.updateCamPosition(
+        d->initial.cam_x, d->initial.cam_y, d->initial.cam_z);
+
+    d->stage2.combined_pose =
+        s2_.pose_solver.estimateCombinedPose(d->stage1.detections);
+    d->stage2.rotation_counts = d->stage2.combined_pose.rotation_counts;
+
+    if (d->stage2.combined_pose.valid()) {
+        d->stage2.pose_valid = true;
+        d->stage2.pr_world_posi =
+            s2_.coord_transform.pnpTvecToWorldPosi(d->stage2.combined_pose.tvec);
+        d->stage2.pr_world_euler =
+            s2_.coord_transform.pnpRvecToWorldEuler(d->stage2.combined_pose.rvec);
+        d->stage2.pr_world_rot_mat =
+            CoordinateTransform::eulerToRotationMatrix(d->stage2.pr_world_euler);
+    } else {
+        d->stage2.pose_valid = false;
+    }
+}
+
+
+void PowerRunePipeline::processStage3(DataDeque& data)
+{
+    if (data.empty()) return;
+    PipelineData* d = data.front().get();
+
+    if (d->stage2.pose_valid) {
+        float time_diff = std::chrono::duration<float>(
+            d->initial.frame_timestamp - s3_.last_valid_timestamp).count();
+        bool is_continuous = time_diff < 0.05f;
+        s3_.y_axis_filter.update(
+            d->stage2.pr_world_posi,
+            d->stage2.pr_world_rot_mat,
+            d->initial.frame_timestamp,
+            is_continuous);
+        s3_.last_valid_timestamp = d->initial.frame_timestamp;
+
+        d->stage3.filtered_omega = s3_.y_axis_filter.getAngularVelocity();
+        d->stage3.jump_a         = s3_.y_axis_filter.getJumpA();
+        d->stage3.flip           = s3_.y_axis_filter.getFlip();
+        d->stage3.filtered_pos   = s3_.y_axis_filter.getPosition();
+        d->stage3.filtered_R     = s3_.y_axis_filter.getRotation(true);
+        d->stage3.filter_predicted_R = s3_.y_axis_filter.predictRotation(0.3f, true);
+        d->stage3.filtered_rotation_counts = s3_.y_axis_filter.processRotationCounts(
+            d->stage2.rotation_counts);
+
+        if (d->stage3.filtered_omega > 0.0f) {
+            s3_.roll_predictor.setDirection(1);
+        } else if (d->stage3.filtered_omega < 0.0f) {
+            s3_.roll_predictor.setDirection(-1);
+        }
+
+        cv::Vec3f filtered_posi = s3_.y_axis_filter.getPosition();
+        cv::Vec3f filtered_euler = CoordinateTransform::rotationMatrixToEuler(
+            s3_.y_axis_filter.getRotation(true));
+        d->stage3.filtered_euler_roll = filtered_euler[2];
+        cv::Mat filtered_y_axis_R = CoordinateTransform::eulerToRotationMatrix(
+            filtered_euler[0], filtered_euler[1], 0.0f);
+        s3_.roll_predictor.update(filtered_euler[2], d->initial.frame_timestamp,
+                                  filtered_posi, filtered_y_axis_R);
+    } else {
+        float time_since_valid = std::chrono::duration<float>(
+            d->initial.frame_timestamp - s3_.last_valid_timestamp).count();
+        if (time_since_valid > 3.0f) {
+            s3_.y_axis_filter.reset();
+            s3_.roll_predictor.reset();
+        } else {
+            s3_.roll_predictor.updateWithoutData(d->initial.frame_timestamp);
+        }
+    }
+
+    d->stage3.fit_valid    = s3_.roll_predictor.isValid();
+    d->stage3.a_fitted     = s3_.roll_predictor.getA();
+    d->stage3.omega_fitted = s3_.roll_predictor.getOmega();
+    d->stage3.o_t_fitted   = s3_.roll_predictor.getO_t();
+    d->stage3.direction    = s3_.roll_predictor.getDirection();
+
+    if (s3_.roll_predictor.isValid()) {
+        s3_.roll_predictor.getVisualizationPoints(
+            d->stage3.fitted_curve, d->stage3.raw_points);
+        d->stage3.predictor_prediction = s3_.roll_predictor.predict_posi_and_R(0.3f);
+    }
+
+    d->stage3.angular_velocity = s3_.y_axis_filter.getAngularVelocity();
+}
+
+void PowerRunePipeline::processStage4(DataDeque& data)
+{
+    if (data.empty()) return;
+    PipelineData* d = data.front().get();
+
+    s4_.coord_transform.updateCamOrientation(
+        d->initial.cam_yaw, d->initial.cam_pitch, d->initial.cam_roll);
+    s4_.coord_transform.updateCamPosition(
+        d->initial.cam_x, d->initial.cam_y, d->initial.cam_z);
+
+    VisualizationData vis_data;
+    vis_data.detection.detections = d->stage1.detections;
+
+    if (d->stage2.pose_valid) {
+        vis_data.raw_pose.world_pos     = d->stage2.pr_world_posi;
+        vis_data.raw_pose.world_euler   = d->stage2.pr_world_euler;
+        vis_data.raw_pose.world_tvec    = d->stage2.combined_pose.tvec;
+        vis_data.raw_pose.world_rot_mat = d->stage2.pr_world_rot_mat;
+    }
+
+    vis_data.filtered_pose.filtered_omega = d->stage3.filtered_omega;
+    vis_data.filtered_pose.jump_a         = d->stage3.jump_a;
+    vis_data.filtered_pose.flip           = d->stage3.flip;
+    vis_data.filtered_pose.filtered_pos   = d->stage3.filtered_pos;
+    vis_data.filtered_pose.filtered_R     = d->stage3.filtered_R;
+    vis_data.filtered_pose.filter_predicted_R    = d->stage3.filter_predicted_R;
+    vis_data.filtered_pose.cube_rotation_counts = d->stage3.filtered_rotation_counts;
+
+    if (d->stage2.pose_valid && !d->stage3.filtered_rotation_counts.empty()) {
+        vis_data.filtered_cube_points = TargetPositionCalculator::calculate(
+            d->stage3.filtered_pos, d->stage3.filtered_R,
+            d->stage3.filtered_rotation_counts);
+    }
+    if (d->stage3.fit_valid && !d->stage3.filtered_rotation_counts.empty()) {
+        vis_data.predictor_cube_points = TargetPositionCalculator::calculate(
+            d->stage3.predictor_prediction.first,
+            d->stage3.predictor_prediction.second,
+            d->stage3.filtered_rotation_counts);
+    }
+
+    vis_data.roll_predictor.fit_valid    = d->stage3.fit_valid;
+    vis_data.roll_predictor.a_fitted     = d->stage3.a_fitted;
+    vis_data.roll_predictor.omega_fitted = d->stage3.omega_fitted;
+    vis_data.roll_predictor.o_t_fitted   = d->stage3.o_t_fitted;
+    vis_data.roll_predictor.direction    = d->stage3.direction;
+    vis_data.roll_predictor.fitted_curve = d->stage3.fitted_curve;
+    vis_data.roll_predictor.raw_points   = d->stage3.raw_points;
+    vis_data.roll_predictor.predictor_prediction = d->stage3.predictor_prediction;
+
+    cv::Mat display = d->initial.frame.clone();
+    s4_.visualizer.render(display, vis_data, s4_.coord_transform, s4_.pose_solver);
+
+    d->stage4.display = std::move(display);
+    d->stage4.detection_count = d->stage1.detections.size();
+}
+
+
+// ==================== 事件驱动调度器 ====================
+
+void PowerRunePipeline::wakeScheduler()
+{
+    {
+        std::lock_guard<std::mutex> lock(scheduler_mtx_);
+        scheduler_should_check_ = true;
+    }
+    scheduler_cv_.notify_one();
+}
+
+void PowerRunePipeline::tryAdvanceStages()
+{
+    // 顺序调用各阶段内部自主 tryAdvance，各阶段自行管理输入/输出队列
+    stage1_.tryAdvance();
+    stage2_.tryAdvance();
+    stage3_.tryAdvance();
+    stage4_.tryAdvance();
+
+    // 更新队列长度原子变量
+    {
+        std::lock_guard<std::mutex> lk(input_mtx_);
+        queue_sizes_[0].store(static_cast<int>(input_queue_.size()));
+    }
+    queue_sizes_[1].store(static_cast<int>(inter_queues_[0].size()));
+    queue_sizes_[2].store(static_cast<int>(inter_queues_[1].size()));
+    queue_sizes_[3].store(static_cast<int>(inter_queues_[2].size()));
+    {
+        std::lock_guard<std::mutex> lk(output_mtx_);
+        queue_sizes_[4].store(static_cast<int>(output_queue_.size()));
+    }
+}
+
+void PowerRunePipeline::schedulerLoop()
+{
+    while (true) {
+        {
+            std::unique_lock<std::mutex> lock(scheduler_mtx_);
+            scheduler_cv_.wait(lock, [this]() {
+                return scheduler_should_check_ || scheduler_exit_.load();
+            });
+            if (scheduler_exit_.load()) return;
+            scheduler_should_check_ = false;
+        }
+
+        // 反复推进各阶段直到无法继续
+        bool any_progress;
+        do {
+            bool prev_idle[4] = {
+                stage1_.isIdle(),
+                stage2_.isIdle(),
+                stage3_.isIdle(),
+                stage4_.isIdle()
+            };
+            tryAdvanceStages();
+            any_progress = false;
+            if (prev_idle[0] && !stage1_.isIdle()) any_progress = true;
+            if (prev_idle[1] && !stage2_.isIdle()) any_progress = true;
+            if (prev_idle[2] && !stage3_.isIdle()) any_progress = true;
+            if (prev_idle[3] && !stage4_.isIdle()) any_progress = true;
+        } while (any_progress);
+    }
+}
 
 // ==================== 外部接口 ====================
 
@@ -518,9 +387,12 @@ void PowerRunePipeline::addFrame(cv::Mat frame,
 
     std::unique_lock<std::mutex> lock(input_mtx_);
     input_cv_.wait(lock, [this]() {
-        return input_queue_.size() < (size_t)max_queue_size_;
+        return (int)input_queue_.size() < queue_max_sizes_[0];
     });
     input_queue_.push_back(std::move(data));
+
+    // 唤醒调度器
+    wakeScheduler();
 }
 
 PowerRunePipeline::ProcessResult

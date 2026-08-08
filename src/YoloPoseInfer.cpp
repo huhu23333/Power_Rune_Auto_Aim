@@ -120,7 +120,7 @@ std::pair<std::string, std::string> YoloPoseInfer::convertOnnxToIR(const std::st
 }
 
 // 执行一次确定 batch 的推理，返回 bs 个 PoseDetection vector
-std::vector<std::vector<PoseDetection>> YoloPoseInfer::inferBatch(const std::vector<cv::Mat>& imgs,
+std::vector<std::vector<PoseDetection>> YoloPoseInfer::inferBatch(const std::vector<const cv::Mat*>& imgs,
                                                                    int batch_idx,
                                                                    float conf_threshold) {
     int bs = batch_idx + 1;  // batch_idx 0 → batch=1
@@ -137,9 +137,9 @@ std::vector<std::vector<PoseDetection>> YoloPoseInfer::inferBatch(const std::vec
 
     for (int i = 0; i < bs; ++i) {
         cv::Mat resized;
-        cv::resize(imgs[i], resized, cv::Size(input_width, input_height));
-        orig_w_list.push_back(imgs[i].cols);
-        orig_h_list.push_back(imgs[i].rows);
+        cv::resize(*imgs[i], resized, cv::Size(input_width, input_height));
+        orig_w_list.push_back(imgs[i]->cols);
+        orig_h_list.push_back(imgs[i]->rows);
         std::memcpy(blob.data() + i * single_img_size,
                     resized.data, single_img_size);
     }
@@ -173,7 +173,7 @@ std::vector<std::vector<PoseDetection>> YoloPoseInfer::inferBatch(const std::vec
     return per_image_results;
 }
 
-std::vector<std::vector<PoseDetection>> YoloPoseInfer::infer(const std::vector<cv::Mat>& imgs,
+std::vector<std::vector<PoseDetection>> YoloPoseInfer::infer(const std::vector<const cv::Mat*>& imgs,
                                                               float conf_threshold) {
     std::vector<std::vector<PoseDetection>> all_results;
     size_t total = imgs.size();
@@ -188,7 +188,7 @@ std::vector<std::vector<PoseDetection>> YoloPoseInfer::infer(const std::vector<c
         size_t remaining = total - cursor;
         int take = static_cast<int>(std::min(remaining, (size_t)max_batch_));
 
-        std::vector<cv::Mat> batch;
+        std::vector<const cv::Mat*> batch;
         batch.reserve(take);
         for (int i = 0; i < take; ++i)
             batch.push_back(imgs[cursor + i]);

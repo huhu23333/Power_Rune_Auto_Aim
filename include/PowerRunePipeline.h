@@ -1,6 +1,7 @@
 #ifndef POWER_RUNE_PIPELINE_H
 #define POWER_RUNE_PIPELINE_H
 
+#include "PipelineStage.h"
 #include "YoloPoseInfer.h"
 #include "PowerRunePoseSolver.h"
 #include "CoordinateTransform.h"
@@ -15,6 +16,7 @@
 #include <memory>
 #include <vector>
 #include <deque>
+#include <array>
 #include <utility>
 #include <thread>
 #include <atomic>
@@ -85,13 +87,16 @@ struct PipelineData {
 };
 
 /**
- * @brief 能量机关追踪流水线（异步阶段 + 调度器版本）
+ * @brief 能量机关追踪流水线（事件驱动调度器版本）
  *
- * 四个阶段各有独立工作线程。调度器线程在构造时启动，轮询阶段状态并管理多级缓冲队列。
+ * 四个阶段各有独立工作线程，由 PipelineStage 模板管理。
+ * 调度器线程通过条件变量事件驱动，而非轮询。
  * 外部通过 addFrame / tryPopFrame 投喂帧和提取到时帧。
  */
 class PowerRunePipeline {
 public:
+    static constexpr int NUM_STAGES = 4;
+    static constexpr int NUM_QUEUES = NUM_STAGES + 1;  // 5个缓冲队列
     static constexpr int MAX_STAGE1_BATCH = 4;
 
     /**
@@ -120,15 +125,16 @@ public:
     };
 
     /**
-     * @param max_queue_size   各阶段间缓冲队列最大长度 (a)，默认10
+     * @param queue_max_sizes  各缓冲队列最大长度数组 [input, inter0, inter1, inter2, output]
      * @param max_delay_seconds 提取帧的最大延迟秒数 (b)，默认0.2
      */
-    PowerRunePipeline(int max_queue_size = 10, float max_delay_seconds = 0.2f);
+    PowerRunePipeline(const std::array<int, NUM_QUEUES>& queue_max_sizes = {10, 10, 10, 10, 10},
+                      float max_delay_seconds = 0.2f);
     ~PowerRunePipeline();
 
     /**
      * @brief 输入帧：构造 PipelineData 加入输入缓冲队列
-     * @note 当队列长度 >= max_queue_size 时阻塞
+     * @note 当输入队列长度 >= queue_max_sizes_[0] 时阻塞
      */
     void addFrame(cv::Mat frame,
                   const std::chrono::steady_clock::time_point& frame_timestamp,
@@ -141,115 +147,86 @@ public:
     ProcessResult tryPopFrame(const std::chrono::steady_clock::time_point& timestamp);
 
 private:
-    static constexpr int NUM_STAGES = 4;
-    static constexpr int NUM_QUEUES = NUM_STAGES + 1;  // 5个缓冲队列
+    // ==================== 类型别名 ====================
+    using DataDeque = std::deque<std::unique_ptr<PipelineData>>;
+    using StageType = PipelineStage<DataDeque>;
 
-    int max_queue_size_;
+    // ==================== 配置 ====================
+    std::array<int, NUM_QUEUES> queue_max_sizes_;
     float max_delay_seconds_;
 
-    // ==================== 缓冲队列 ====================
+    // ==================== 缓冲队列（本类保有，PipelineStage 通过 InputFunc/OutputFunc 操作） ====================
     // 输入帧缓冲队列 (addFrame ↔ 调度器)
-    std::deque<std::unique_ptr<PipelineData>> input_queue_;
+    DataDeque input_queue_;
     std::mutex input_mtx_;
     std::condition_variable input_cv_;
 
-    // 阶段间缓冲队列 (0:阶段1→2, 1:阶段2→3, 2:阶段3→4) — 仅调度器访问，无需锁
-    std::deque<std::unique_ptr<PipelineData>> inter_queues_[NUM_STAGES - 1];
+    // 阶段间缓冲队列 (0:阶段1→2, 1:阶段2→3, 2:阶段3→4) — 仅调度器访问
+    DataDeque inter_queues_[NUM_STAGES - 1];
 
     // 待输出帧缓冲队列 (调度器 ↔ tryPopFrame)
-    std::deque<std::unique_ptr<PipelineData>> output_queue_;
+    DataDeque output_queue_;
     std::mutex output_mtx_;
-
-    // ==================== 处理中数据 ====================
-    // in_flight_[0] 对应阶段2, [1] 对应阶段3, [2] 对应阶段4（nullptr 表示无数据）
-    std::unique_ptr<PipelineData> in_flight_[NUM_STAGES - 1];
-
-    // 阶段1批量处理中数据（持有所有权，阶段完成后移入 inter_queues_[0]）
-    std::vector<std::unique_ptr<PipelineData>> stage1_batch_;
 
     // ==================== 队列长度原子变量（调度器写入，tryPopFrame 读取） ====================
     std::atomic<int> queue_sizes_[NUM_QUEUES];
 
-    // ==================== 阶段1：推理 ====================
-    struct Stage1 {
+    // ==================== 阶段上下文结构体（同阶段处理成员打包） ====================
+
+    /// 阶段1上下文：推理
+    struct Stage1Ctx {
         std::unique_ptr<YoloPoseInfer> infer_p;
+    } s1_;
 
-        std::thread worker;
-        std::atomic<bool> idle{true};
-        std::mutex mtx;
-        std::condition_variable cv;
-        std::vector<PipelineData*> data_list;
-        bool exit_flag{false};
-
-        void start(std::vector<PipelineData*>& d_list);
-        bool isIdle() const;
-        void run();
-    } stage1_;
-
-    // ==================== 阶段2：位姿解算 + 坐标转换 ====================
-    struct Stage2 {
+    /// 阶段2上下文：位姿解算 + 坐标转换
+    struct Stage2Ctx {
         PowerRunePoseSolver pose_solver;
         CoordinateTransform coord_transform;
 
-        std::thread worker;
-        std::atomic<bool> idle{true};
-        std::mutex mtx;
-        std::condition_variable cv;
-        PipelineData* data{nullptr};
-        bool exit_flag{false};
+        Stage2Ctx(const CameraIntrinsics& i, const DistortionCoefficients& d)
+            : pose_solver(i, d), coord_transform() {}
+    } s2_;
 
-        Stage2(const CameraIntrinsics& intrinsics, const DistortionCoefficients& distortion)
-            : pose_solver(intrinsics, distortion), coord_transform() {}
-
-        void start(PipelineData& d);
-        bool isIdle() const;
-        void run();
-    } stage2_;
-
-    // ==================== 阶段3：滤波 + 预测 ====================
-    struct Stage3 {
+    /// 阶段3上下文：滤波 + 预测
+    struct Stage3Ctx {
         YAxisFilter   y_axis_filter;
         RollPredictor roll_predictor;
         std::chrono::steady_clock::time_point last_valid_timestamp;
+    } s3_;
 
-        std::thread worker;
-        std::atomic<bool> idle{true};
-        std::mutex mtx;
-        std::condition_variable cv;
-        PipelineData* data{nullptr};
-        bool exit_flag{false};
-
-        void start(PipelineData& d);
-        bool isIdle() const;
-        void run();
-    } stage3_;
-
-    // ==================== 阶段4：可视化绘制 ====================
-    struct Stage4 {
+    /// 阶段4上下文：可视化
+    struct Stage4Ctx {
         PowerRuneVisualizer  visualizer;
         CoordinateTransform  coord_transform;
         PowerRunePoseSolver  pose_solver;
 
-        std::thread worker;
-        std::atomic<bool> idle{true};
-        std::mutex mtx;
-        std::condition_variable cv;
-        PipelineData* data{nullptr};
-        bool exit_flag{false};
+        Stage4Ctx(const CameraIntrinsics& i, const DistortionCoefficients& d)
+            : visualizer(), coord_transform(), pose_solver(i, d) {}
+    } s4_;
 
-        Stage4(const CameraIntrinsics& intrinsics, const DistortionCoefficients& distortion)
-            : visualizer(), coord_transform(), pose_solver(intrinsics, distortion) {}
+    // ==================== PipelineStage 实例 ====================
+    StageType stage1_;
+    StageType stage2_;
+    StageType stage3_;
+    StageType stage4_;
 
-        void start(PipelineData& d);
-        bool isIdle() const;
-        void run();
-    } stage4_;
-
-    // ==================== 调度器线程 ====================
+    // ==================== 事件驱动调度器 ====================
     std::thread scheduler_thread_;
     std::atomic<bool> scheduler_exit_{false};
+    std::mutex scheduler_mtx_;
+    std::condition_variable scheduler_cv_;
+    bool scheduler_should_check_{false};  // 受 scheduler_mtx_ 保护
 
+    // ==================== 各阶段处理函数（PipelineStage 成员函数） ====================
+    void processStage1(DataDeque& data);
+    void processStage2(DataDeque& data);
+    void processStage3(DataDeque& data);
+    void processStage4(DataDeque& data);
+
+    // ==================== 调度器 ====================
     void schedulerLoop();
+    void wakeScheduler();            // 唤醒调度器（阶段完成 / 新帧到达共用）
+    void tryAdvanceStages();         // 顺序调用各阶段 tryAdvance() + 更新队列长度
 };
 
 #endif // POWER_RUNE_PIPELINE_H

@@ -25,7 +25,9 @@ public:
                     const std::string& device,
                     int max_batch = 4);
 
-    std::vector<std::vector<PoseDetection>> infer(const std::vector<cv::Mat>& imgs,
+    /// 主推理接口：接收原始帧的指针向量，避免外部拷贝 cv::Mat
+    /// 内部仍会 resize 生成推理所需尺寸的新图像
+    std::vector<std::vector<PoseDetection>> infer(const std::vector<const cv::Mat*>& imgs,
                                                    float conf_threshold = 0.5f);
 
 private:
@@ -53,7 +55,7 @@ private:
                                             float conf_threshold);
 
     /// 执行单次批量推理
-    std::vector<std::vector<PoseDetection>> inferBatch(const std::vector<cv::Mat>& imgs,
+    std::vector<std::vector<PoseDetection>> inferBatch(const std::vector<const cv::Mat*>& imgs,
                                                          int batch_idx,
                                                          float conf_threshold);
 };
