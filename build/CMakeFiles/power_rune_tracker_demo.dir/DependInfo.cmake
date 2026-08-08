@@ -16,6 +16,7 @@ set(CMAKE_DEPENDS_DEPENDENCY_FILES
   "/home/huhu233/rm2027/Power_Rune_Auto_Aim/src/PowerRuneVisualizer.cpp" "CMakeFiles/power_rune_tracker_demo.dir/src/PowerRuneVisualizer.cpp.o" "gcc" "CMakeFiles/power_rune_tracker_demo.dir/src/PowerRuneVisualizer.cpp.o.d"
   "/home/huhu233/rm2027/Power_Rune_Auto_Aim/src/RollPredictor.cpp" "CMakeFiles/power_rune_tracker_demo.dir/src/RollPredictor.cpp.o" "gcc" "CMakeFiles/power_rune_tracker_demo.dir/src/RollPredictor.cpp.o.d"
   "/home/huhu233/rm2027/Power_Rune_Auto_Aim/src/TargetPositionCalculator.cpp" "CMakeFiles/power_rune_tracker_demo.dir/src/TargetPositionCalculator.cpp.o" "gcc" "CMakeFiles/power_rune_tracker_demo.dir/src/TargetPositionCalculator.cpp.o.d"
+  "/home/huhu233/rm2027/Power_Rune_Auto_Aim/src/TaskPool.cpp" "CMakeFiles/power_rune_tracker_demo.dir/src/TaskPool.cpp.o" "gcc" "CMakeFiles/power_rune_tracker_demo.dir/src/TaskPool.cpp.o.d"
   "/home/huhu233/rm2027/Power_Rune_Auto_Aim/src/VideoInputMode.cpp" "CMakeFiles/power_rune_tracker_demo.dir/src/VideoInputMode.cpp.o" "gcc" "CMakeFiles/power_rune_tracker_demo.dir/src/VideoInputMode.cpp.o.d"
   "/home/huhu233/rm2027/Power_Rune_Auto_Aim/src/YAxisFilter.cpp" "CMakeFiles/power_rune_tracker_demo.dir/src/YAxisFilter.cpp.o" "gcc" "CMakeFiles/power_rune_tracker_demo.dir/src/YAxisFilter.cpp.o.d"
   "/home/huhu233/rm2027/Power_Rune_Auto_Aim/src/YoloPoseInfer.cpp" "CMakeFiles/power_rune_tracker_demo.dir/src/YoloPoseInfer.cpp.o" "gcc" "CMakeFiles/power_rune_tracker_demo.dir/src/YoloPoseInfer.cpp.o.d"

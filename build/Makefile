@@ -321,6 +321,30 @@ src/TargetPositionCalculator.cpp.s:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/power_rune_tracker_demo.dir/build.make CMakeFiles/power_rune_tracker_demo.dir/src/TargetPositionCalculator.cpp.s
 .PHONY : src/TargetPositionCalculator.cpp.s
 
+src/TaskPool.o: src/TaskPool.cpp.o
+.PHONY : src/TaskPool.o
+
+# target to build an object file
+src/TaskPool.cpp.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/power_rune_tracker_demo.dir/build.make CMakeFiles/power_rune_tracker_demo.dir/src/TaskPool.cpp.o
+.PHONY : src/TaskPool.cpp.o
+
+src/TaskPool.i: src/TaskPool.cpp.i
+.PHONY : src/TaskPool.i
+
+# target to preprocess a source file
+src/TaskPool.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/power_rune_tracker_demo.dir/build.make CMakeFiles/power_rune_tracker_demo.dir/src/TaskPool.cpp.i
+.PHONY : src/TaskPool.cpp.i
+
+src/TaskPool.s: src/TaskPool.cpp.s
+.PHONY : src/TaskPool.s
+
+# target to generate assembly for a file
+src/TaskPool.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/power_rune_tracker_demo.dir/build.make CMakeFiles/power_rune_tracker_demo.dir/src/TaskPool.cpp.s
+.PHONY : src/TaskPool.cpp.s
+
 src/VideoInputMode.o: src/VideoInputMode.cpp.o
 .PHONY : src/VideoInputMode.o
 
@@ -450,6 +474,9 @@ help:
 	@echo "... src/TargetPositionCalculator.o"
 	@echo "... src/TargetPositionCalculator.i"
 	@echo "... src/TargetPositionCalculator.s"
+	@echo "... src/TaskPool.o"
+	@echo "... src/TaskPool.i"
+	@echo "... src/TaskPool.s"
 	@echo "... src/VideoInputMode.o"
 	@echo "... src/VideoInputMode.i"
 	@echo "... src/VideoInputMode.s"

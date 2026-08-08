@@ -9,6 +9,8 @@
 #include <memory>
 #include <opencv2/opencv.hpp>
 
+#include "TaskPool.h"
+
 /**
  * @brief 基于历史 roll 角数据的预测器，用于预测未来绕物体 Y 轴的旋转角度。
  *
@@ -226,6 +228,8 @@ private:
      * @brief 执行最小二乘拟合，结果存入 big_params_, small_params_, fit_valid_
      */
     void performFit();
+
+    TaskPool fit_pool_;   // 持久线程池，构造时分配
 };
 
 #endif // ROLL_PREDICTOR_H

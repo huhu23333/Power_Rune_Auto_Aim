@@ -34,6 +34,7 @@ set(SOURCES
     src/YAxisFilter.cpp
     src/FrameRateCounter.cpp
     src/TargetPositionCalculator.cpp
+    src/TaskPool.cpp
 )
 
 add_executable(power_rune_tracker_demo ${SOURCES})

@@ -357,6 +357,10 @@ CMakeFiles/power_rune_tracker_demo.dir/src/RollPredictor.cpp.o: \
  /usr/include/opencv4/opencv2/video.hpp \
  /usr/include/opencv4/opencv2/video/tracking.hpp \
  /usr/include/opencv4/opencv2/video/background_segm.hpp \
+ /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/TaskPool.h \
+ /usr/include/c++/11/thread /usr/include/c++/11/bits/std_thread.h \
+ /usr/include/c++/11/bits/this_thread_sleep.h /usr/include/c++/11/atomic \
+ /usr/include/c++/11/condition_variable \
  /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/CoordinateTransform.h \
  /usr/include/ceres/ceres.h /usr/include/ceres/autodiff_cost_function.h \
  /usr/include/ceres/internal/autodiff.h \
@@ -463,7 +467,6 @@ CMakeFiles/power_rune_tracker_demo.dir/src/RollPredictor.cpp.o: \
  /usr/include/eigen3/Eigen/src/Core/SelfAdjointView.h \
  /usr/include/eigen3/Eigen/src/Core/products/GeneralBlockPanelKernel.h \
  /usr/include/eigen3/Eigen/src/Core/products/Parallelizer.h \
- /usr/include/c++/11/atomic \
  /usr/include/eigen3/Eigen/src/Core/ProductEvaluators.h \
  /usr/include/eigen3/Eigen/src/Core/products/GeneralMatrixVector.h \
  /usr/include/eigen3/Eigen/src/Core/products/GeneralMatrixMatrix.h \
