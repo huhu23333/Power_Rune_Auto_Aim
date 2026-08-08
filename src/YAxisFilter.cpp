@@ -215,14 +215,20 @@ void YAxisFilter::update(const cv::Vec3f& obs_pos, const cv::Mat& obs_rot,
             float spin_scalar = dtheta.dot(y_axis);
             Eigen::Vector3f dtheta_spin = spin_scalar * y_axis;
             Eigen::Vector3f dtheta_tilt = dtheta - dtheta_spin;
-            Eigen::Vector3f dtheta_final = alpha_slow_ * dtheta_tilt + alpha_fast_ * dtheta_spin;
-            Eigen::Quaternionf q_corr;
-            float norm = dtheta_final.norm();
-            if (norm > 1e-6f) {
-                Eigen::AngleAxisf aa(norm, dtheta_final / norm);
-                q_corr = Eigen::Quaternionf(aa);
-            } else {
-                q_corr = Eigen::Quaternionf::Identity();
+            Eigen::Vector3f spin_vec = alpha_fast_ * dtheta_spin;
+            Eigen::Vector3f tilt_vec = alpha_slow_ * dtheta_tilt;
+
+            // 分别构造旋转：先 spin（绕 y_axis，不改变 y_axis），后 tilt
+            Eigen::Quaternionf q_corr = Eigen::Quaternionf::Identity();
+            float spin_norm = spin_vec.norm();
+            if (spin_norm > 1e-6f) {
+                Eigen::AngleAxisf aa_spin(spin_norm, spin_vec / spin_norm);
+                q_corr = Eigen::Quaternionf(aa_spin);
+            }
+            float tilt_norm = tilt_vec.norm();
+            if (tilt_norm > 1e-6f) {
+                Eigen::AngleAxisf aa_tilt(tilt_norm, tilt_vec / tilt_norm);
+                q_corr = Eigen::Quaternionf(aa_tilt) * q_corr;
             }
             q_temp = q_corr * q_temp;
             q_temp.normalize();
@@ -291,7 +297,8 @@ void YAxisFilter::update(const cv::Vec3f& obs_pos, const cv::Mat& obs_rot,
     }
 
     // 7. 分别应用不同增益到姿态修正
-    Eigen::Vector3f dtheta_final = alpha_slow_ * dtheta_tilt + alpha_fast_ * dtheta_spin;
+    Eigen::Vector3f spin_vec = alpha_fast_ * dtheta_spin;
+    Eigen::Vector3f tilt_vec = alpha_slow_ * dtheta_tilt;
 
     // 8. 正则化项：促使局部Y轴尽可能平行于全局XY平面
     //    Cost: C = 0.5 * yz² (y轴Z分量越小越好)
@@ -302,17 +309,20 @@ void YAxisFilter::update(const cv::Vec3f& obs_pos, const cv::Mat& obs_rot,
         Eigen::Vector3f dtheta_reg(-alpha_reg_ * yz * y_axis.y(),
                                     alpha_reg_ * yz * y_axis.x(),
                                     0.0f);
-        dtheta_final += dtheta_reg;
+        tilt_vec += dtheta_reg;
     }
 
-    // 8. 由最终误差构造修正四元数（采用角轴 -> 四元数）
-    Eigen::Quaternionf q_corr;
-    float norm = dtheta_final.norm();
-    if (norm > 1e-6f) {
-        Eigen::AngleAxisf aa(norm, dtheta_final / norm);
-        q_corr = Eigen::Quaternionf(aa);
-    } else {
-        q_corr = Eigen::Quaternionf::Identity();
+    // 8. 分别构造修正四元数：先 spin（绕 y_axis，不改变 y_axis），后 tilt
+    Eigen::Quaternionf q_corr = Eigen::Quaternionf::Identity();
+    float spin_norm = spin_vec.norm();
+    if (spin_norm > 1e-6f) {
+        Eigen::AngleAxisf aa_spin(spin_norm, spin_vec / spin_norm);
+        q_corr = Eigen::Quaternionf(aa_spin);
+    }
+    float tilt_norm = tilt_vec.norm();
+    if (tilt_norm > 1e-6f) {
+        Eigen::AngleAxisf aa_tilt(tilt_norm, tilt_vec / tilt_norm);
+        q_corr = Eigen::Quaternionf(aa_tilt) * q_corr;
     }
 
     // 9. 更新姿态（左乘修正）
