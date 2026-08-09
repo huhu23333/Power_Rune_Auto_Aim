@@ -69,6 +69,12 @@ public:
     std::pair<cv::Vec3f, cv::Mat> predict_posi_and_R(float delta_t) const;
 
     /**
+     * @brief 计算当前拟合在已有观测数据上的 RMSE
+     * @return 均方根误差，若拟合无效或数据不足则返回 +inf
+     */
+    float computeRMSE() const;
+
+    /**
      * @brief 捕获当前预测器状态的快照，返回一个独立于预测器后续状态变化的可调用对象。
      *
      * 返回的 lambda 内部复制了调用时刻的所有拟合参数、位置和旋转矩阵（cv::Mat 深度克隆），

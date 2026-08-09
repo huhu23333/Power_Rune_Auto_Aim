@@ -156,6 +156,27 @@ std::pair<cv::Vec3f, cv::Mat> RollPredictor::predict_posi_and_R(float delta_t) c
     };
 }
 
+float RollPredictor::computeRMSE() const
+{
+    if (!fit_valid_ || queue_.size() < 2) {
+        return std::numeric_limits<float>::infinity();
+    }
+
+    const auto now = last_update_timestamp_;
+    double sum_sq = 0.0;
+    const size_t N = queue_.size();
+
+    for (size_t i = 0; i < N; ++i) {
+        float dt = std::chrono::duration<float>(
+            queue_[i].timestamp - now).count();
+        float predicted = predict_roll(dt) * static_cast<float>(direction_);
+        float err = queue_[i].continuous_roll - predicted;
+        sum_sq += static_cast<double>(err) * static_cast<double>(err);
+    }
+
+    return static_cast<float>(std::sqrt(sum_sq / static_cast<double>(N)));
+}
+
 std::unique_ptr<std::function<std::pair<cv::Vec3f, cv::Mat>(float)>> RollPredictor::capturePredictor() const
 {
     // 捕获调用时刻的所有状态：基本类型按值，cv::Mat 深度克隆，cv::Vec3f 按值

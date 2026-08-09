@@ -200,8 +200,10 @@ void PowerRunePipeline::processStage3(DataDeque& data)
         // 当 RollPredictor 拟合有效 且 非连续帧时，使用 RollPredictor 的预测旋转矩阵
         cv::Mat roll_predictor_R;
         if ((!is_continuous) && s3_.roll_predictor.isValid()) {
-            auto predicted = s3_.roll_predictor.predict_posi_and_R(inter_frame_dt);
-            roll_predictor_R = predicted.second;
+            if (s3_.roll_predictor.computeRMSE() < 0.3f) {
+                auto predicted = s3_.roll_predictor.predict_posi_and_R(inter_frame_dt);
+                roll_predictor_R = predicted.second;
+            }
         }
 
         s3_.y_axis_filter.update(
