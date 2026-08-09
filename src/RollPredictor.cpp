@@ -6,11 +6,12 @@
 #include <mutex>
 #include <ceres/ceres.h>
 
-RollPredictor::RollPredictor(float max_time_window, int min_data_points, float queue_time_threshold, int correction_window)
+RollPredictor::RollPredictor(float max_time_window, int min_data_points, float queue_time_threshold, int correction_window, float grid_search_interval)
     : max_time_window_(max_time_window)
     , queue_time_threshold_(std::min(queue_time_threshold, max_time_window))
     , min_data_points_(min_data_points)
     , correction_window_(std::max(1, std::min(correction_window, min_data_points)))
+    , grid_search_interval_(grid_search_interval)
 {
     resetState();
 }
@@ -28,7 +29,7 @@ void RollPredictor::resetState()
     last_signed_roll_   = 0.0f;
     jump_count_          = 0;
     last_update_timestamp_ = std::chrono::steady_clock::time_point();
-    latest_timestamp_     = std::chrono::steady_clock::time_point();
+    last_grid_search_timestamp_ = std::chrono::steady_clock::time_point();
     posi_ = cv::Vec3f();
     y_axis_R_ = cv::Mat();
 }
@@ -85,12 +86,12 @@ void RollPredictor::update(float roll_raw,
         }
     }
 
-    // 记录更新时间戳
-    last_update_timestamp_ = timestamp;
-    latest_timestamp_      = timestamp;
-
     // ---- 执行拟合 ----
     performFit();
+
+    // 记录更新时间戳（在 performFit 之后，以便 performFit 内部计算帧间 dt 时
+    // 拿到的是上一帧的时间；updateWithoutData 也是这样在平移 o_t 之后再更新时间戳）
+    last_update_timestamp_ = timestamp;
 }
 
 void RollPredictor::updateWithoutData(
@@ -121,7 +122,6 @@ void RollPredictor::updateWithoutData(
     }
 
     last_update_timestamp_ = timestamp;
-    latest_timestamp_      = timestamp;
 }
 
 float RollPredictor::predict_roll(float delta_t) const
@@ -207,8 +207,8 @@ void RollPredictor::getVisualizationPoints(
         return;
     }
 
-    // 最新更新时间戳作为 t=0（由 latest_timestamp_ 维护）
-    const auto now = latest_timestamp_;
+    // 最新更新时间戳作为 t=0
+    const auto now = last_update_timestamp_;
 
     // ---- 处理原始观测点：t = 该点到最新数据的时间差（负数） ----
     for (const auto& dp : queue_) {
@@ -303,73 +303,14 @@ void RollPredictor::performFit()
     ot_lower -= PERIOD_MARGIN;
     ot_upper += PERIOD_MARGIN;
 
-    // ============================================================
-    // 2. BIG 网格搜索 — 通过持久线程池并行执行
-    // ============================================================
     constexpr double OMEGA_MAX  = 2.000;
     constexpr double OMEGA_STEP = 0.005;
     constexpr double OT_STEP    = 0.05;
     constexpr double A_MIN      = 0.780;
     constexpr double A_MAX      = 1.045;
 
-    int num_omega = std::max(1,
-        static_cast<int>((OMEGA_MAX - OMEGA_MIN) / OMEGA_STEP + 1.5));
-    int num_ot    = std::max(1,
-        static_cast<int>((ot_upper - ot_lower) / OT_STEP + 1.5));
-    const int total_tasks = num_omega * num_ot;
-
-    struct GridBest {
-        double a = 0, omega = 0, ot = 0, rmse = std::numeric_limits<double>::max();
-    };
-    GridBest global_best;
-    std::mutex best_mutex;
-
-    // 提交网格搜索任务到持久线程池
-    fit_pool_.submit(total_tasks, [&](int idx) {
-        const int io = idx / num_ot;
-        const int it = idx % num_ot;
-        const double omega = OMEGA_MIN + io * OMEGA_STEP;
-        const double ot    = ot_lower  + it * OT_STEP;
-
-        // 闭式解 a
-        double sum_fy = 0.0, sum_ff = 0.0;
-        for (size_t i = 0; i < N; ++i) {
-            const double tau = t_values[i] + ot;
-            const double fi  = -std::cos(omega * tau) / omega - tau;
-            const double yi  = r_values[i] - 2.090 * tau;
-            sum_fy += fi * yi;
-            sum_ff += fi * fi;
-        }
-        if (sum_ff < 1e-12) return;
-
-        double a = sum_fy / sum_ff;
-        a = std::max(A_MIN, std::min(A_MAX, a));
-
-        // RMSE
-        double sum_sq = 0.0;
-        for (size_t i = 0; i < N; ++i) {
-            const double tau = t_values[i] + ot;
-            const double r_pred = -a / omega * std::cos(omega * tau)
-                                + (2.090 - a) * tau;
-            const double err = r_values[i] - r_pred;
-            sum_sq += err * err;
-        }
-        const double rmse = std::sqrt(sum_sq / static_cast<double>(N));
-
-        // 合并到全局最优
-        {
-            std::lock_guard<std::mutex> lock(best_mutex);
-            if (rmse < global_best.rmse) {
-                global_best.rmse  = rmse;
-                global_best.a     = a;
-                global_best.omega = omega;
-                global_best.ot    = ot;
-            }
-        }
-    });
-
     // ============================================================
-    // 3. 主线程：SMALL 模型（与网格搜索并行）
+    // 2. SMALL 模型（总是计算，代价极低）
     // ============================================================
     double small_o_t = (3.0 / M_PI) * (small_sum_r / static_cast<double>(N))
                      - (small_sum_t / static_cast<double>(N));
@@ -383,33 +324,173 @@ void RollPredictor::performFit()
     }
     const double small_rmse = std::sqrt(small_sum_sq / static_cast<double>(N));
 
-    // 等待网格搜索完成
-    fit_pool_.wait();
-
-    bool big_found = (global_best.rmse < std::numeric_limits<double>::max());
-
     // ============================================================
-    // 5. Ceres 精化（主线程）
+    // 3. 判断是否需要完整网格搜索
     // ============================================================
+    bool do_grid_search = !fit_valid_;
+    if (fit_valid_ && grid_search_interval_ > 0.0f) {
+        float elapsed = std::chrono::duration<float>(
+            now - last_grid_search_timestamp_).count();
+        if (elapsed >= grid_search_interval_) {
+            do_grid_search = true;
+        }
+    }
+
     double big_final_a     = 0.0;
     double big_final_omega = 0.0;
     double big_final_ot    = 0.0;
     double big_refined_rmse = std::numeric_limits<double>::max();
+    bool big_found = false;
 
-    if (big_found) {
-        const double big_best_a     = global_best.a;
-        const double big_best_omega = global_best.omega;
-        const double big_best_ot    = global_best.ot;
+    if (do_grid_search) {
+        // ============================================================
+        // 3a. BIG 网格搜索 — 通过持久线程池并行执行
+        // ============================================================
+        int num_omega = std::max(1,
+            static_cast<int>((OMEGA_MAX - OMEGA_MIN) / OMEGA_STEP + 1.5));
+        int num_ot    = std::max(1,
+            static_cast<int>((ot_upper - ot_lower) / OT_STEP + 1.5));
+        const int total_tasks = num_omega * num_ot;
 
-        double omega_lower_ref = std::max(OMEGA_MIN, big_best_omega - OMEGA_STEP * 2);
-        double omega_upper_ref = std::min(OMEGA_MAX, big_best_omega + OMEGA_STEP * 2);
-        double ot_lower_ref    = std::max(ot_lower,  big_best_ot - OT_STEP * 2);
-        double ot_upper_ref    = std::min(ot_upper,  big_best_ot + OT_STEP * 2);
+        struct GridBest {
+            double a = 0, omega = 0, ot = 0, rmse = std::numeric_limits<double>::max();
+        };
+        GridBest global_best;
+        std::mutex best_mutex;
+
+        // 提交网格搜索任务到持久线程池
+        fit_pool_.submit(total_tasks, [&](int idx) {
+            const int io = idx / num_ot;
+            const int it = idx % num_ot;
+            const double omega = OMEGA_MIN + io * OMEGA_STEP;
+            const double ot    = ot_lower  + it * OT_STEP;
+
+            // 闭式解 a
+            double sum_fy = 0.0, sum_ff = 0.0;
+            for (size_t i = 0; i < N; ++i) {
+                const double tau = t_values[i] + ot;
+                const double fi  = -std::cos(omega * tau) / omega - tau;
+                const double yi  = r_values[i] - 2.090 * tau;
+                sum_fy += fi * yi;
+                sum_ff += fi * fi;
+            }
+            if (sum_ff < 1e-12) return;
+
+            double a = sum_fy / sum_ff;
+            a = std::max(A_MIN, std::min(A_MAX, a));
+
+            // RMSE
+            double sum_sq = 0.0;
+            for (size_t i = 0; i < N; ++i) {
+                const double tau = t_values[i] + ot;
+                const double r_pred = -a / omega * std::cos(omega * tau)
+                                    + (2.090 - a) * tau;
+                const double err = r_values[i] - r_pred;
+                sum_sq += err * err;
+            }
+            const double rmse = std::sqrt(sum_sq / static_cast<double>(N));
+
+            // 合并到全局最优
+            {
+                std::lock_guard<std::mutex> lock(best_mutex);
+                if (rmse < global_best.rmse) {
+                    global_best.rmse  = rmse;
+                    global_best.a     = a;
+                    global_best.omega = omega;
+                    global_best.ot    = ot;
+                }
+            }
+        });
+
+        // 等待网格搜索完成
+        fit_pool_.wait();
+
+        big_found = (global_best.rmse < std::numeric_limits<double>::max());
+
+        // ============================================================
+        // 3b. Ceres 精化（从网格搜索最优出发）
+        // ============================================================
+        if (big_found) {
+            const double big_best_a     = global_best.a;
+            const double big_best_omega = global_best.omega;
+            const double big_best_ot    = global_best.ot;
+
+            double omega_lower_ref = std::max(OMEGA_MIN, big_best_omega - OMEGA_STEP * 2);
+            double omega_upper_ref = std::min(OMEGA_MAX, big_best_omega + OMEGA_STEP * 2);
+            double ot_lower_ref    = std::max(ot_lower,  big_best_ot - OT_STEP * 2);
+            double ot_upper_ref    = std::min(ot_upper,  big_best_ot + OT_STEP * 2);
+
+            ceres::Problem problem;
+            double a_ref     = big_best_a;
+            double omega_ref = big_best_omega;
+            double ot_ref    = big_best_ot;
+
+            for (size_t i = 0; i < N; ++i) {
+                problem.AddResidualBlock(
+                    new ceres::AutoDiffCostFunction<RollResidual, 1, 1, 1, 1>(
+                        new RollResidual(t_values[i], r_values[i])),
+                    nullptr, &a_ref, &omega_ref, &ot_ref);
+            }
+            problem.SetParameterLowerBound(&a_ref, 0, A_MIN);
+            problem.SetParameterUpperBound(&a_ref, 0, A_MAX);
+            problem.SetParameterLowerBound(&omega_ref, 0, omega_lower_ref);
+            problem.SetParameterUpperBound(&omega_ref, 0, omega_upper_ref);
+            problem.SetParameterLowerBound(&ot_ref, 0, ot_lower_ref);
+            problem.SetParameterUpperBound(&ot_ref, 0, ot_upper_ref);
+
+            ceres::Solver::Options options;
+            options.linear_solver_type          = ceres::DENSE_QR;
+            options.minimizer_progress_to_stdout = false;
+            options.max_num_iterations          = 50;
+            options.function_tolerance          = 1e-6;
+
+            ceres::Solver::Summary summary;
+            ceres::Solve(options, &problem, &summary);
+
+            big_final_a     = a_ref;
+            big_final_omega = omega_ref;
+            big_final_ot    = ot_ref;
+            if (!(summary.termination_type == ceres::CONVERGENCE ||
+                  summary.termination_type == ceres::NO_CONVERGENCE)) {
+                big_final_a     = big_best_a;
+                big_final_omega = big_best_omega;
+                big_final_ot    = big_best_ot;
+            }
+
+            // BIG RMSE
+            double sum_sq = 0.0;
+            for (size_t i = 0; i < N; ++i) {
+                const double tau = t_values[i] + big_final_ot;
+                const double r_pred = -big_final_a / big_final_omega
+                                    * std::cos(big_final_omega * tau)
+                                    + (2.090 - big_final_a) * tau;
+                const double err = r_values[i] - r_pred;
+                sum_sq += err * err;
+            }
+            big_refined_rmse = std::sqrt(sum_sq / static_cast<double>(N));
+        }
+
+        // 记录本次网格搜索时间
+        last_grid_search_timestamp_ = now;
+
+    } else {
+        // ============================================================
+        // 3c. Warm‑start Ceres：从上一帧优化结果出发，仅做局部精化
+        //     o_t 按时间差平移（无界），a / omega 在全局范围内限位
+        // ============================================================
+        // 用 last_update_timestamp_ 计算帧间 dt：它要么是上一帧 update() 完成后的时间，
+        // 要么是 updateWithoutData 平移 o_t 后记录的时间，因此与 big_params_.o_t 的时基一致
+        float elapsed = 0.0f;
+        if (last_update_timestamp_.time_since_epoch().count() > 0) {
+            elapsed = std::chrono::duration<float>(
+                now - last_update_timestamp_).count();
+        }
+        double warm_ot = static_cast<double>(big_params_.o_t) + elapsed;
 
         ceres::Problem problem;
-        double a_ref     = big_best_a;
-        double omega_ref = big_best_omega;
-        double ot_ref    = big_best_ot;
+        double a_ref     = static_cast<double>(big_params_.a);
+        double omega_ref = static_cast<double>(big_params_.omega);
+        double ot_ref    = warm_ot;  // o_t 无界，不给上下界约束
 
         for (size_t i = 0; i < N; ++i) {
             problem.AddResidualBlock(
@@ -417,12 +498,12 @@ void RollPredictor::performFit()
                     new RollResidual(t_values[i], r_values[i])),
                 nullptr, &a_ref, &omega_ref, &ot_ref);
         }
+        // a / omega 保持全局范围限位；o_t 不给约束（无界）
         problem.SetParameterLowerBound(&a_ref, 0, A_MIN);
         problem.SetParameterUpperBound(&a_ref, 0, A_MAX);
-        problem.SetParameterLowerBound(&omega_ref, 0, omega_lower_ref);
-        problem.SetParameterUpperBound(&omega_ref, 0, omega_upper_ref);
-        problem.SetParameterLowerBound(&ot_ref, 0, ot_lower_ref);
-        problem.SetParameterUpperBound(&ot_ref, 0, ot_upper_ref);
+        problem.SetParameterLowerBound(&omega_ref, 0, OMEGA_MIN);
+        problem.SetParameterUpperBound(&omega_ref, 0, OMEGA_MAX);
+        // 注意：不对 ot_ref 设置上下界，因为 o_t 是无界的
 
         ceres::Solver::Options options;
         options.linear_solver_type          = ceres::DENSE_QR;
@@ -433,14 +514,16 @@ void RollPredictor::performFit()
         ceres::Solver::Summary summary;
         ceres::Solve(options, &problem, &summary);
 
-        big_final_a     = a_ref;
-        big_final_omega = omega_ref;
-        big_final_ot    = ot_ref;
-        if (!(summary.termination_type == ceres::CONVERGENCE ||
-              summary.termination_type == ceres::NO_CONVERGENCE)) {
-            big_final_a     = big_best_a;
-            big_final_omega = big_best_omega;
-            big_final_ot    = big_best_ot;
+        if (summary.termination_type == ceres::CONVERGENCE ||
+            summary.termination_type == ceres::NO_CONVERGENCE) {
+            big_final_a     = a_ref;
+            big_final_omega = omega_ref;
+            big_final_ot    = ot_ref;
+        } else {
+            // 不收敛则回退到平移后的参数
+            big_final_a     = static_cast<double>(big_params_.a);
+            big_final_omega = static_cast<double>(big_params_.omega);
+            big_final_ot    = warm_ot;
         }
 
         // BIG RMSE
@@ -454,10 +537,11 @@ void RollPredictor::performFit()
             sum_sq += err * err;
         }
         big_refined_rmse = std::sqrt(sum_sq / static_cast<double>(N));
+        big_found = true;
     }
 
     // ============================================================
-    // 6. 模型选择
+    // 4. 模型选择
     // ============================================================
     if (!big_found || small_rmse < big_refined_rmse) {
         fit_method_       = FitMethod::SMALL;
@@ -472,7 +556,7 @@ void RollPredictor::performFit()
     }
 
     // ============================================================
-    // 7. 修正偏置
+    // 5. 修正偏置
     // ============================================================
     int n = std::min(correction_window_, static_cast<int>(N));
     std::vector<double> biases;

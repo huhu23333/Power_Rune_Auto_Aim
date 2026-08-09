@@ -50,6 +50,7 @@ private:
 
     std::mutex               mtx_;
     std::condition_variable  cv_;
+    std::condition_variable  done_cv_;     // 任务全部完成的等待条件变量
     bool                     work_ready_{false};
 
     std::function<void(int)> task_fn_;

@@ -36,9 +36,11 @@ public:
      * @param max_time_window  队列中数据的最长保留时间（秒）
      * @param min_data_points  进行拟合所需的最小数据点数
      * @param correction_window 修正偏置计算所用的最新数据点数（不超过 min_data_points）
+     * @param grid_search_interval 两次完整网格搜索之间的最小间隔（秒），≤0 表示每帧都做网格搜索
      */
     RollPredictor(float max_time_window = 5.0f, int min_data_points = 20,
-                  float queue_time_threshold = 1.0f, int correction_window = 5);
+                  float queue_time_threshold = 1.0f, int correction_window = 5,
+                  float grid_search_interval = 0.5f);
 
     /**
      * @brief 输入观测 roll 值和时间戳，内部做 unwrap 连续化、维护队列、执行拟合。
@@ -200,11 +202,12 @@ private:
     int   correction_window_ = 3;       // 用于计算偏置的最新数据点数
     float correction_bias_   = 0.0f;
 
-    // 上次更新时间戳（用于 updateWithoutData 计算时间差）
+    // 上次更新时间戳（用于 updateWithoutData / performFit 计算时间差 以及 可视化 t=0 参考点）
     std::chrono::steady_clock::time_point last_update_timestamp_;
 
-    // 最新时间戳（两种 update 均更新，用于可视化计算 t=0 参考点）
-    std::chrono::steady_clock::time_point latest_timestamp_;
+    // 网格搜索间隔控制
+    float grid_search_interval_;                                      // 两次完整网格搜索的最小间隔（秒）
+    std::chrono::steady_clock::time_point last_grid_search_timestamp_; // 上次网格搜索时间
 
     // 自旋轴朝向旋转矩阵
     cv::Mat y_axis_R_;

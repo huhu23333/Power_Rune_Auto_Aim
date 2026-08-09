@@ -38,16 +38,12 @@ void TaskPool::submit(int total_tasks, std::function<void(int)> fn)
 
 void TaskPool::wait()
 {
-    while (task_idx_.load(std::memory_order_relaxed) < total_tasks_ ||
-           active_workers_.load(std::memory_order_relaxed) > 0)
-    {
-        std::this_thread::yield();
-    }
-
-    {
-        std::lock_guard<std::mutex> lk(mtx_);
-        work_ready_ = false;
-    }
+    std::unique_lock<std::mutex> lk(mtx_);
+    done_cv_.wait(lk, [this]() {
+        return task_idx_.load(std::memory_order_acquire) >= total_tasks_ &&
+               active_workers_.load(std::memory_order_acquire) == 0;
+    });
+    work_ready_ = false;
 }
 
 void TaskPool::run_parallel(int total_tasks, std::function<void(int)> fn)
@@ -75,6 +71,15 @@ void TaskPool::workerLoop()
             task_fn_(idx);
         }
 
-        active_workers_.fetch_sub(1, std::memory_order_relaxed);
+        // 最后一个完成任务的 worker 通知 done_cv_
+        // 需要在锁内修改状态以确保条件变量的正确同步语义
+        bool is_last;
+        {
+            std::lock_guard<std::mutex> lk(mtx_);
+            is_last = (active_workers_.fetch_sub(1, std::memory_order_relaxed) == 1);
+        }
+        if (is_last) {
+            done_cv_.notify_one();
+        }
     }
 }
