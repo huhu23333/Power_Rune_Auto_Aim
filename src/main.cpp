@@ -182,12 +182,13 @@ int main(int argc, char** argv) {
             // 绘制 info
             size_t detection_count = last_result.valid_data.detection_count;
             std::string info;
-            info = cv::format("Detections: %zu | Mode: %s | Q[in:%d i0:%d i1:%d i2:%d out:%d] | %.2f fps",
+            info = cv::format("Detections: %zu | Mode: %s | Q[in:%d i0:%d i1:%d i2:%d i3:%d out:%d] | %.2f fps",
                             detection_count, input_mode->getName().c_str(),
                             last_result.always_valid_data.queue_input,
                             last_result.always_valid_data.queue_inter0,
                             last_result.always_valid_data.queue_inter1,
                             last_result.always_valid_data.queue_inter2,
+                            last_result.always_valid_data.queue_inter3,
                             last_result.always_valid_data.queue_output,
                             fps_counter_.fps()
                         );

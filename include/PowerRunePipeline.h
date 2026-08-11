@@ -28,7 +28,7 @@
 /**
  * @brief 流水线数据：贯穿所有处理阶段，各阶段只读之前阶段的数据，写入自己阶段的数据。
  *
- * 结构：总结构体 { 初始数据, 阶段1数据, 阶段2数据, 阶段3数据, 阶段4数据 }
+ * 结构：总结构体 { 初始数据, 阶段1数据, 阶段2数据, 阶段3数据, 阶段4数据, 阶段5数据 }
  * 分支条件作为下阶段所需数据保存在本阶段产生数据中（如 Stage2Data::pose_valid）。
  */
 struct PipelineData {
@@ -44,23 +44,28 @@ struct PipelineData {
         float cam_z     = 0.0f;
     } initial;
 
-    // ==================== 阶段1：推理 ====================
+    // ==================== 阶段1：预处理 ====================
     struct Stage1Data {
-        std::vector<PoseDetection> detections;
+        cv::Mat frame;  // 预处理后图像 (INPUT_WIDTH x INPUT_HEIGHT)
     } stage1;
 
-    // ==================== 阶段2：位姿解算 + 坐标转换 ====================
+    // ==================== 阶段2：推理 ====================
     struct Stage2Data {
+        std::vector<PoseDetection> detections;
+    } stage2;
+
+    // ==================== 阶段3：位姿解算 + 坐标转换 ====================
+    struct Stage3Data {
         CombinedPoseResult combined_pose;
         bool pose_valid = false;
         cv::Vec3f pr_world_posi   = cv::Vec3f(0, 0, 0);
         cv::Vec3f pr_world_euler  = cv::Vec3f(0, 0, 0);
         cv::Mat   pr_world_rot_mat;
         std::vector<int> rotation_counts;
-    } stage2;
+    } stage3;
 
-    // ==================== 阶段3：滤波 + 预测 ====================
-    struct Stage3Data {
+    // ==================== 阶段4：滤波 + 预测 ====================
+    struct Stage4Data {
         float filtered_omega  = 0.0f;
         int   jump_a          = 0;
         bool  flip            = false;
@@ -79,28 +84,29 @@ struct PipelineData {
         std::vector<std::pair<float, float>> raw_points;
         std::unique_ptr<std::function<std::pair<cv::Vec3f, cv::Mat>(float)>> predictor_lambda;
         std::vector<int> filtered_rotation_counts;
-    } stage3;
+    } stage4;
 
-    // ==================== 阶段4：可视化绘制输出 ====================
-    struct Stage4Data {
+    // ==================== 阶段5：可视化绘制输出 ====================
+    struct Stage5Data {
         cv::Mat display;
         size_t detection_count = 0;
         std::unique_ptr<std::function<std::vector<cv::Vec3f>(float)>> predictor_target_lambda;
-    } stage4;
+    } stage5;
 };
 
 /**
  * @brief 能量机关追踪流水线（事件驱动调度器版本）
  *
- * 四个阶段各有独立工作线程，由 PipelineStage 模板管理。
+ * 五个阶段各有独立工作线程，由 PipelineStage 模板管理。
  * 调度器线程通过条件变量事件驱动，而非轮询。
  * 外部通过 addFrame / tryPopFrame 投喂帧和提取到时帧。
  */
 class PowerRunePipeline {
 public:
-    static constexpr int NUM_STAGES = 4;
-    static constexpr int NUM_QUEUES = NUM_STAGES + 1;  // 5个缓冲队列
-    static constexpr int MAX_STAGE1_BATCH = 4;
+    static constexpr int NUM_STAGES = 5;
+    static constexpr int NUM_QUEUES = NUM_STAGES + 1;  // 6个缓冲队列
+    static constexpr int MAX_PREPROCESS_BATCH = 8;     // 预处理阶段最大批量
+    static constexpr int MAX_INFERENCE_BATCH = 4;      // 推理阶段最大批量
 
     /**
      * @brief 始终有效的数据（不受 valid 控制）
@@ -110,6 +116,7 @@ public:
         int queue_inter0 = 0;
         int queue_inter1 = 0;
         int queue_inter2 = 0;
+        int queue_inter3 = 0;
         int queue_output = 0;
     };
 
@@ -128,10 +135,10 @@ public:
     };
 
     /**
-     * @param queue_max_sizes  各缓冲队列最大长度数组 [input, inter0, inter1, inter2, output]
+     * @param queue_max_sizes  各缓冲队列最大长度数组 [input, inter0, inter1, inter2, inter3, output]
      * @param max_delay_seconds 提取帧的最大延迟秒数 (b)，默认0.2
      */
-    PowerRunePipeline(const std::array<int, NUM_QUEUES>& queue_max_sizes = {10, 10, 10, 10, 10},
+    PowerRunePipeline(const std::array<int, NUM_QUEUES>& queue_max_sizes = {10, 10, 10, 10, 10, 10},
                       float max_delay_seconds = 0.2f);
     ~PowerRunePipeline();
 
@@ -164,7 +171,7 @@ private:
     std::mutex input_mtx_;
     std::condition_variable input_cv_;
 
-    // 阶段间缓冲队列 (0:阶段1→2, 1:阶段2→3, 2:阶段3→4) — 仅调度器访问
+    // 阶段间缓冲队列 (0:阶段1→2, 1:阶段2→3, 2:阶段3→4, 3:阶段4→5) — 仅调度器访问
     DataDeque inter_queues_[NUM_STAGES - 1];
 
     // 待输出帧缓冲队列 (调度器 ↔ tryPopFrame)
@@ -176,43 +183,49 @@ private:
 
     // ==================== 阶段上下文结构体（同阶段处理成员打包） ====================
 
-    /// 阶段1上下文：推理
+    /// 阶段1上下文：预处理
     struct Stage1Ctx {
-        std::unique_ptr<YoloPoseInfer> infer_p;
+        YoloPose::YoloPosePreprocessor preprocessor;
     } s1_;
 
-    /// 阶段2上下文：位姿解算 + 坐标转换
+    /// 阶段2上下文：推理
     struct Stage2Ctx {
+        std::unique_ptr<YoloPose::YoloPoseInfer> infer_p;
+    } s2_;
+
+    /// 阶段3上下文：位姿解算 + 坐标转换
+    struct Stage3Ctx {
         PowerRunePoseSolver pose_solver;
         CoordinateTransform coord_transform;
 
-        Stage2Ctx(const CameraIntrinsics& i, const DistortionCoefficients& d)
+        Stage3Ctx(const CameraIntrinsics& i, const DistortionCoefficients& d)
             : pose_solver(i, d), coord_transform() {}
-    } s2_;
+    } s3_;
 
-    /// 阶段3上下文：滤波 + 预测
-    struct Stage3Ctx {
+    /// 阶段4上下文：滤波 + 预测
+    struct Stage4Ctx {
         YAxisFilter   y_axis_filter;
         RollPredictor roll_predictor;
         std::chrono::steady_clock::time_point last_valid_timestamp;
         std::chrono::steady_clock::time_point last_frame_timestamp;  // 用于计算帧间 dt，每帧更新
-    } s3_;
+    } s4_;
 
-    /// 阶段4上下文：可视化
-    struct Stage4Ctx {
+    /// 阶段5上下文：可视化
+    struct Stage5Ctx {
         PowerRuneVisualizer  visualizer;
         CoordinateTransform  coord_transform;
         PowerRunePoseSolver  pose_solver;
 
-        Stage4Ctx(const CameraIntrinsics& i, const DistortionCoefficients& d)
+        Stage5Ctx(const CameraIntrinsics& i, const DistortionCoefficients& d)
             : visualizer(), coord_transform(), pose_solver(i, d) {}
-    } s4_;
+    } s5_;
 
     // ==================== PipelineStage 实例 ====================
     StageType stage1_;
     StageType stage2_;
     StageType stage3_;
     StageType stage4_;
+    StageType stage5_;
 
     // ==================== 事件驱动调度器 ====================
     std::thread scheduler_thread_;
@@ -222,10 +235,11 @@ private:
     bool scheduler_should_check_{false};  // 受 scheduler_mtx_ 保护
 
     // ==================== 各阶段处理函数（PipelineStage 成员函数） ====================
-    void processStage1(DataDeque& data);
-    void processStage2(DataDeque& data);
-    void processStage3(DataDeque& data);
-    void processStage4(DataDeque& data);
+    void processStage1(DataDeque& data);  // 预处理
+    void processStage2(DataDeque& data);  // 推理
+    void processStage3(DataDeque& data);  // 位姿解算
+    void processStage4(DataDeque& data);  // 滤波 + 预测
+    void processStage5(DataDeque& data);  // 可视化
 
     // ==================== 调度器 ====================
     void schedulerLoop();

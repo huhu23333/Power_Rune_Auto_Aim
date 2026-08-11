@@ -439,4 +439,8 @@ CMakeFiles/power_rune_tracker_demo.dir/src/YoloPoseInfer.cpp.o: \
  /usr/include/openvino/runtime/variable_state.hpp \
  /usr/include/openvino/runtime/properties.hpp \
  /usr/include/openvino/runtime/remote_context.hpp \
- /usr/include/openvino/runtime/remote_tensor.hpp
+ /usr/include/openvino/runtime/remote_tensor.hpp \
+ /home/huhu233/rm2027/Power_Rune_Auto_Aim/include/TaskPool.h \
+ /usr/include/c++/11/thread /usr/include/c++/11/bits/std_thread.h \
+ /usr/include/c++/11/bits/this_thread_sleep.h \
+ /usr/include/c++/11/condition_variable

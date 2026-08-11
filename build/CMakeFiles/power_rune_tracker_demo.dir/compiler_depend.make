@@ -1504,6 +1504,7 @@ CMakeFiles/power_rune_tracker_demo.dir/src/PowerRunePipeline.cpp.o: ../src/Power
   /usr/include/openvino/runtime/properties.hpp \
   /usr/include/openvino/runtime/remote_context.hpp \
   /usr/include/openvino/runtime/remote_tensor.hpp \
+  ../include/TaskPool.h \
   ../include/PowerRunePoseSolver.h \
   ../include/CoordinateTransform.h \
   ../include/YAxisFilter.h \
@@ -1681,7 +1682,6 @@ CMakeFiles/power_rune_tracker_demo.dir/src/PowerRunePipeline.cpp.o: ../src/Power
   /usr/include/eigen3/Eigen/src/Geometry/Umeyama.h \
   /usr/include/eigen3/Eigen/src/Geometry/arch/Geometry_SIMD.h \
   ../include/RollPredictor.h \
-  ../include/TaskPool.h \
   ../include/PowerRuneVisualizer.h \
   ../include/TargetPositionCalculator.h \
   ../include/IInputMode.h
@@ -2200,6 +2200,11 @@ CMakeFiles/power_rune_tracker_demo.dir/src/PowerRunePoseSolver.cpp.o: ../src/Pow
   /usr/include/openvino/runtime/properties.hpp \
   /usr/include/openvino/runtime/remote_context.hpp \
   /usr/include/openvino/runtime/remote_tensor.hpp \
+  ../include/TaskPool.h \
+  /usr/include/c++/11/thread \
+  /usr/include/c++/11/bits/std_thread.h \
+  /usr/include/c++/11/bits/this_thread_sleep.h \
+  /usr/include/c++/11/condition_variable \
   ../generated_code/world_keypoints.hpp
 
 CMakeFiles/power_rune_tracker_demo.dir/src/PowerRuneVisualizer.cpp.o: ../src/PowerRuneVisualizer.cpp \
@@ -2717,13 +2722,13 @@ CMakeFiles/power_rune_tracker_demo.dir/src/PowerRuneVisualizer.cpp.o: ../src/Pow
   /usr/include/openvino/runtime/properties.hpp \
   /usr/include/openvino/runtime/remote_context.hpp \
   /usr/include/openvino/runtime/remote_tensor.hpp \
-  ../include/CoordinateTransform.h \
-  ../include/RollPredictor.h \
   ../include/TaskPool.h \
   /usr/include/c++/11/thread \
   /usr/include/c++/11/bits/std_thread.h \
   /usr/include/c++/11/bits/this_thread_sleep.h \
-  /usr/include/c++/11/condition_variable
+  /usr/include/c++/11/condition_variable \
+  ../include/CoordinateTransform.h \
+  ../include/RollPredictor.h
 
 CMakeFiles/power_rune_tracker_demo.dir/src/RollPredictor.cpp.o: ../src/RollPredictor.cpp \
   /usr/include/stdc-predef.h \
@@ -5485,7 +5490,12 @@ CMakeFiles/power_rune_tracker_demo.dir/src/YoloPoseInfer.cpp.o: ../src/YoloPoseI
   /usr/include/openvino/runtime/variable_state.hpp \
   /usr/include/openvino/runtime/properties.hpp \
   /usr/include/openvino/runtime/remote_context.hpp \
-  /usr/include/openvino/runtime/remote_tensor.hpp
+  /usr/include/openvino/runtime/remote_tensor.hpp \
+  ../include/TaskPool.h \
+  /usr/include/c++/11/thread \
+  /usr/include/c++/11/bits/std_thread.h \
+  /usr/include/c++/11/bits/this_thread_sleep.h \
+  /usr/include/c++/11/condition_variable
 
 CMakeFiles/power_rune_tracker_demo.dir/src/main.cpp.o: ../src/main.cpp \
   /usr/include/stdc-predef.h \
@@ -6006,6 +6016,7 @@ CMakeFiles/power_rune_tracker_demo.dir/src/main.cpp.o: ../src/main.cpp \
   /usr/include/openvino/runtime/properties.hpp \
   /usr/include/openvino/runtime/remote_context.hpp \
   /usr/include/openvino/runtime/remote_tensor.hpp \
+  ../include/TaskPool.h \
   ../include/PowerRunePoseSolver.h \
   ../include/CoordinateTransform.h \
   ../include/YAxisFilter.h \
@@ -6183,7 +6194,6 @@ CMakeFiles/power_rune_tracker_demo.dir/src/main.cpp.o: ../src/main.cpp \
   /usr/include/eigen3/Eigen/src/Geometry/Umeyama.h \
   /usr/include/eigen3/Eigen/src/Geometry/arch/Geometry_SIMD.h \
   ../include/RollPredictor.h \
-  ../include/TaskPool.h \
   ../include/PowerRuneVisualizer.h \
   ../include/TargetPositionCalculator.h \
   ../include/IInputMode.h \
@@ -6292,8 +6302,6 @@ CMakeFiles/power_rune_tracker_demo.dir/src/main.cpp.o: ../src/main.cpp \
 ../src/PowerRunePoseSolver.cpp:
 
 ../include/PowerRuneVisualizer.h:
-
-../include/TaskPool.h:
 
 ../include/RollPredictor.h:
 
@@ -6791,6 +6799,8 @@ CMakeFiles/power_rune_tracker_demo.dir/src/main.cpp.o: ../src/main.cpp \
 
 /usr/include/opencv4/opencv2/flann/logger.h:
 
+../include/TaskPool.h:
+
 /usr/include/x86_64-linux-gnu/bits/types/struct_itimerspec.h:
 
 /usr/include/x86_64-linux-gnu/bits/floatn.h:
@@ -7113,6 +7123,10 @@ CMakeFiles/power_rune_tracker_demo.dir/src/main.cpp.o: ../src/main.cpp \
 
 /usr/include/c++/11/ext/new_allocator.h:
 
+/usr/include/eigen3/Eigen/src/Core/MathFunctionsImpl.h:
+
+/usr/include/opencv4/opencv2/core/affine.hpp:
+
 /usr/include/c++/11/tr1/exp_integral.tcc:
 
 /usr/include/c++/11/stdlib.h:
@@ -7384,10 +7398,6 @@ CMakeFiles/power_rune_tracker_demo.dir/src/main.cpp.o: ../src/main.cpp \
 /usr/include/c++/11/bits/stl_multimap.h:
 
 /usr/include/eigen3/Eigen/Geometry:
-
-/usr/include/opencv4/opencv2/core/affine.hpp:
-
-/usr/include/eigen3/Eigen/src/Core/MathFunctionsImpl.h:
 
 /usr/include/opencv4/opencv2/flann.hpp:
 

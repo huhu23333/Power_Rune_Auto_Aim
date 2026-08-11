@@ -4,6 +4,27 @@
 #include <cstring>
 #include <algorithm>
 
+using namespace YoloPose;
+
+// ==========================================================================
+// YoloPosePreprocessor 实现
+// ==========================================================================
+
+YoloPosePreprocessor::YoloPosePreprocessor(int num_threads)
+    : pool_(num_threads) {}
+
+void YoloPosePreprocessor::preprocess(const std::vector<const cv::Mat*>& imgs,
+                                       std::vector<cv::Mat*>& out) {
+    int n = (int)imgs.size();
+    pool_.run_parallel(n, [&](int i) {
+        cv::resize(*imgs[i], *out[i], cv::Size(INPUT_WIDTH, INPUT_HEIGHT));
+    });
+}
+
+// ==========================================================================
+// YoloPoseInfer 实现
+// ==========================================================================
+
 void YoloPoseInfer::init(const std::string& model_path_xml,
                          const std::string& model_path_bin,
                          const std::string& device,
@@ -18,7 +39,7 @@ void YoloPoseInfer::init(const std::string& model_path_xml,
 
         // reshape 到固定的 batch size（此时模型还是 NCHW）
         model->reshape({{model->input().get_any_name(),
-                         ov::Shape{(size_t)bs, 3, (size_t)input_height, (size_t)input_width}}});
+                         ov::Shape{(size_t)bs, 3, (size_t)INPUT_HEIGHT, (size_t)INPUT_WIDTH}}});
 
         ov::preprocess::PrePostProcessor ppp(model);
         ppp.input().tensor()
@@ -46,15 +67,14 @@ void YoloPoseInfer::init(const std::string& model_path_xml,
 
     // 预热：每种 batch 跑一次全白图像推理
     for (int bs = 1; bs <= max_batch_; ++bs) {
-        cv::Mat white(static_cast<int>(input_height), static_cast<int>(input_width),
-                      CV_8UC3, cv::Scalar(255, 255, 255));
-        size_t single_size = (size_t)input_height * input_width * 3;
+        cv::Mat white(INPUT_HEIGHT, INPUT_WIDTH, CV_8UC3, cv::Scalar(255, 255, 255));
+        size_t single_size = (size_t)INPUT_HEIGHT * INPUT_WIDTH * 3;
         std::vector<uint8_t> blob(bs * single_size);
         for (int i = 0; i < bs; ++i)
             std::memcpy(blob.data() + i * single_size, white.data, single_size);
 
         ov::Tensor input_tensor(ov::element::u8,
-                                {(size_t)bs, (size_t)input_height, (size_t)input_width, 3},
+                                {(size_t)bs, (size_t)INPUT_HEIGHT, (size_t)INPUT_WIDTH, 3},
                                 blob.data());
         infer_requests_[bs - 1].set_input_tensor(input_tensor);
         infer_requests_[bs - 1].infer();
@@ -120,32 +140,29 @@ std::pair<std::string, std::string> YoloPoseInfer::convertOnnxToIR(const std::st
 }
 
 // 执行一次确定 batch 的推理，返回 bs 个 PoseDetection vector
-std::vector<std::vector<PoseDetection>> YoloPoseInfer::inferBatch(const std::vector<const cv::Mat*>& imgs,
-                                                                   int batch_idx,
-                                                                   float conf_threshold) {
+std::vector<std::vector<PoseDetection>> YoloPoseInfer::inferBatch(
+    const std::vector<const cv::Mat*>& preprocessed_imgs,
+    int batch_idx,
+    const std::vector<int>& orig_w_list,
+    const std::vector<int>& orig_h_list,
+    float conf_threshold) {
     int bs = batch_idx + 1;  // batch_idx 0 → batch=1
-    if (bs != static_cast<int>(imgs.size())) {
+    if (bs != static_cast<int>(preprocessed_imgs.size())) {
         std::cerr << "[ERROR] inferBatch: input size mismatch" << std::endl;
         return {};
     }
 
-    size_t single_img_size = (size_t)input_height * input_width * 3;
+    size_t single_img_size = (size_t)INPUT_HEIGHT * INPUT_WIDTH * 3;
     std::vector<uint8_t> blob(bs * single_img_size);
-    std::vector<int> orig_w_list, orig_h_list;
-    orig_w_list.reserve(bs);
-    orig_h_list.reserve(bs);
 
+    // 直接拼接已预处理的图像（无需 resize）
     for (int i = 0; i < bs; ++i) {
-        cv::Mat resized;
-        cv::resize(*imgs[i], resized, cv::Size(input_width, input_height));
-        orig_w_list.push_back(imgs[i]->cols);
-        orig_h_list.push_back(imgs[i]->rows);
         std::memcpy(blob.data() + i * single_img_size,
-                    resized.data, single_img_size);
+                    preprocessed_imgs[i]->data, single_img_size);
     }
 
     ov::Tensor input_tensor(ov::element::u8,
-                            {(size_t)bs, (size_t)input_height, (size_t)input_width, 3},
+                            {(size_t)bs, (size_t)INPUT_HEIGHT, (size_t)INPUT_WIDTH, 3},
                             blob.data());
     auto& request = infer_requests_[batch_idx];
     request.set_input_tensor(input_tensor);
@@ -153,7 +170,7 @@ std::vector<std::vector<PoseDetection>> YoloPoseInfer::inferBatch(const std::vec
 
     ov::Tensor output_tensor = request.get_output_tensor();
     auto shape = output_tensor.get_shape();
-    if (shape.size() != 3 || shape[0] != (size_t)bs || shape[2] != (size_t)output_dim) {
+    if (shape.size() != 3 || shape[0] != (size_t)bs || shape[2] != (size_t)OUTPUT_DIM) {
         std::cerr << "[ERROR] Unexpected output shape!" << std::endl;
         return {};
     }
@@ -165,7 +182,7 @@ std::vector<std::vector<PoseDetection>> YoloPoseInfer::inferBatch(const std::vec
     std::vector<std::vector<PoseDetection>> per_image_results;
     per_image_results.reserve(bs);
     for (int i = 0; i < bs; ++i) {
-        float* batch_data = data + i * num_dets * output_dim;
+        float* batch_data = data + i * num_dets * OUTPUT_DIM;
         per_image_results.push_back(postprocess(batch_data, num_dets,
                                                 orig_w_list[i], orig_h_list[i],
                                                 conf_threshold));
@@ -173,10 +190,13 @@ std::vector<std::vector<PoseDetection>> YoloPoseInfer::inferBatch(const std::vec
     return per_image_results;
 }
 
-std::vector<std::vector<PoseDetection>> YoloPoseInfer::infer(const std::vector<const cv::Mat*>& imgs,
-                                                              float conf_threshold) {
+std::vector<std::vector<PoseDetection>> YoloPoseInfer::runInference(
+    const std::vector<const cv::Mat*>& preprocessed_imgs,
+    const std::vector<int>& orig_ws,
+    const std::vector<int>& orig_hs,
+    float conf_threshold) {
     std::vector<std::vector<PoseDetection>> all_results;
-    size_t total = imgs.size();
+    size_t total = preprocessed_imgs.size();
     if (total == 0)
         return all_results;
 
@@ -189,11 +209,19 @@ std::vector<std::vector<PoseDetection>> YoloPoseInfer::infer(const std::vector<c
         int take = static_cast<int>(std::min(remaining, (size_t)max_batch_));
 
         std::vector<const cv::Mat*> batch;
+        std::vector<int> batch_orig_ws, batch_orig_hs;
         batch.reserve(take);
-        for (int i = 0; i < take; ++i)
-            batch.push_back(imgs[cursor + i]);
+        batch_orig_ws.reserve(take);
+        batch_orig_hs.reserve(take);
+        for (int i = 0; i < take; ++i) {
+            batch.push_back(preprocessed_imgs[cursor + i]);
+            batch_orig_ws.push_back(orig_ws[cursor + i]);
+            batch_orig_hs.push_back(orig_hs[cursor + i]);
+        }
 
-        auto batch_results = inferBatch(batch, take - 1, conf_threshold);
+        auto batch_results = inferBatch(batch, take - 1,
+                                        batch_orig_ws, batch_orig_hs,
+                                        conf_threshold);
         for (auto& dets : batch_results)
             all_results.push_back(std::move(dets));
 
@@ -207,11 +235,11 @@ std::vector<PoseDetection> YoloPoseInfer::postprocess(const float* data, int num
                                                         int orig_w, int orig_h,
                                                         float conf_threshold) {
     std::vector<PoseDetection> detections;
-    float scale_x = (float)orig_w / input_width;
-    float scale_y = (float)orig_h / input_height;
+    float scale_x = (float)orig_w / INPUT_WIDTH;
+    float scale_y = (float)orig_h / INPUT_HEIGHT;
 
     for (int i = 0; i < num_dets; ++i) {
-        const float* det = data + i * output_dim;
+        const float* det = data + i * OUTPUT_DIM;
         float x1 = det[0], y1 = det[1], x2 = det[2], y2 = det[3];
         float confidence = det[4];
         int class_id = static_cast<int>(std::round(det[5]));
@@ -226,8 +254,8 @@ std::vector<PoseDetection> YoloPoseInfer::postprocess(const float* data, int num
         rect.height = (y2 - y1) * scale_y;
 
         std::vector<cv::Point3f> kpts;
-        kpts.reserve(num_keypoints);
-        for (int k = 0; k < num_keypoints; ++k) {
+        kpts.reserve(NUM_KEYPOINTS);
+        for (int k = 0; k < NUM_KEYPOINTS; ++k) {
             float kx = det[6 + k*3 + 0] * scale_x;
             float ky = det[6 + k*3 + 1] * scale_y;
             float vis = det[6 + k*3 + 2];
