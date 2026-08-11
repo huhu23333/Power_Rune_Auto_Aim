@@ -3,6 +3,7 @@
 #include "InteractiveInputMode.h"
 #include "VideoInputMode.h"
 #include "FrameRateCounter.h"
+#include "PathResolver.h"
 
 #include <opencv2/opencv.hpp>
 #include <openvino/openvino.hpp>
@@ -24,8 +25,14 @@ static void printUsage(const char* prog_name) {
 }
 
 int main(int argc, char** argv) {
-    const std::string default_video = "./test_inputs/demo_20260806_120235/demo_video_20260806_120235.mkv";
-    const std::string default_extra_info = "./test_inputs/demo_20260806_120235/camera_pose.txt";
+    // 输出路径解析信息，便于调试
+    std::cout << "========================================" << std::endl;
+    std::cout << "Project Root: " << PathResolver::getProjectRoot() << std::endl;
+    std::cout << "Executable:   " << PathResolver::getExecutablePath() << std::endl;
+    std::cout << "========================================" << std::endl;
+
+    const std::string default_video = PathResolver::resolvePath("test_inputs/demo_20260806_120235/demo_video_20260806_120235.mkv");
+    const std::string default_extra_info = PathResolver::resolvePath("test_inputs/demo_20260806_120235/camera_pose.txt");
 
     // --- Flexible argument parsing (order-independent) ---
     std::string video_path;

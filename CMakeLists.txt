@@ -5,6 +5,9 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED True)
 set(CMAKE_BUILD_TYPE Release)
 
+# 将可执行文件输出到项目根目录的 bin/ 文件夹
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${PROJECT_SOURCE_DIR}/bin)
+
 # 查找 OpenVINO
 find_package(OpenVINO REQUIRED)
 
@@ -23,6 +26,7 @@ include_directories(
 # 源文件
 set(SOURCES
     src/main.cpp
+    src/PathResolver.cpp
     src/YoloPoseInfer.cpp
     src/PowerRunePoseSolver.cpp
     src/PowerRuneVisualizer.cpp

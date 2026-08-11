@@ -1,9 +1,13 @@
 #include "PowerRunePipeline.h"
+#include "PathResolver.h"
 #include <string>
 #include <iostream>
 
-// ==================== 硬编码模型路径 ====================
-const std::string ONNX_MODEL_PATH = "Model/power_rune.onnx";
+// ==================== 模型路径（基于项目根目录自动解析）====================
+static const std::string getModelPath() {
+    static const std::string path = PathResolver::resolvePath("Model/power_rune.onnx");
+    return path;
+}
 
 // ==================== 相机参数 ====================
 static const CameraIntrinsics intrinsics{
@@ -26,20 +30,21 @@ PowerRunePipeline::PowerRunePipeline(const std::array<int, NUM_QUEUES>& queue_ma
     , s3_(intrinsics, distortion)
     , s5_(intrinsics, distortion)
 {
+    const std::string model_path = getModelPath();
     // 初始化 YoloPoseInfer
-    if (FILE* f = fopen(ONNX_MODEL_PATH.c_str(), "r")) {
+    if (FILE* f = fopen(model_path.c_str(), "r")) {
         fclose(f);
     } else {
-        std::cerr << "[ERROR] ONNX model not found: " << ONNX_MODEL_PATH << std::endl;
+        std::cerr << "[ERROR] ONNX model not found: " << model_path << std::endl;
         throw "ONNX model not found";
     }
     std::string device = "GPU";
     float local_conf = 0.5f;
-    s2_.infer_p = std::make_unique<YoloPose::YoloPoseInfer>(ONNX_MODEL_PATH, device);
+    s2_.infer_p = std::make_unique<YoloPose::YoloPoseInfer>(model_path, device);
     std::cout << "========================================" << std::endl;
     std::cout << "YOLO-pose Model" << std::endl;
     std::cout << "----------------------------------------" << std::endl;
-    std::cout << "    Model: " << ONNX_MODEL_PATH << std::endl;
+    std::cout << "    Model: " << model_path << std::endl;
     std::cout << "    Device: " << device << std::endl;
     std::cout << "    Confidence threshold: " << local_conf << std::endl;
     std::cout << "    Queue max sizes: ["
