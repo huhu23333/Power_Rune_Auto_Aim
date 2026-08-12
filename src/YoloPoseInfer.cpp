@@ -54,7 +54,7 @@ void YoloPoseInfer::init(const std::string& model_path_xml,
         ppp.output().tensor().set_element_type(ov::element::f32);
         model = ppp.build();
 
-        auto compiled = core.compile_model(model, device);
+        auto compiled = core.compile_model(model, device, ov::hint::performance_mode(ov::hint::PerformanceMode::THROUGHPUT));
         auto request = compiled.create_infer_request();
 
         compiled_models_.push_back(std::move(compiled));
