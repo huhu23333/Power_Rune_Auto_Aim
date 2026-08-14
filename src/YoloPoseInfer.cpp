@@ -28,10 +28,8 @@ void YoloPosePreprocessor::preprocess(const std::vector<const cv::Mat*>& imgs,
 void YoloPoseInfer::init(const std::string& model_path_xml,
                          const std::string& model_path_bin,
                          const std::string& device,
-                         int max_batch,
-                         bool manual_nms) {
+                         int max_batch) {
     max_batch_ = max_batch;
-    manual_nms_ = manual_nms;
     compiled_models_.reserve(max_batch_);
     infer_requests_.reserve(max_batch_);
 
@@ -88,15 +86,13 @@ void YoloPoseInfer::init(const std::string& model_path_xml,
 YoloPoseInfer::YoloPoseInfer(const std::string& model_path_xml,
                                const std::string& model_path_bin,
                                const std::string& device,
-                               int max_batch,
-                               bool manual_nms) {
-    init(model_path_xml, model_path_bin, device, max_batch, manual_nms);
+                               int max_batch) {
+    init(model_path_xml, model_path_bin, device, max_batch);
 }
 
 YoloPoseInfer::YoloPoseInfer(const std::string& model_path_onnx,
                                const std::string& device,
-                               int max_batch,
-                               bool manual_nms) {
+                               int max_batch) {
     // 检查 IR 文件是否已存在
     std::string base_path = model_path_onnx;
     size_t dot_pos = base_path.rfind(".onnx");
@@ -121,7 +117,7 @@ YoloPoseInfer::YoloPoseInfer(const std::string& model_path_onnx,
         bin_path = bin;
     }
 
-    init(xml_path, bin_path, device, max_batch, manual_nms);
+    init(xml_path, bin_path, device, max_batch);
 }
 
 std::pair<std::string, std::string> YoloPoseInfer::convertOnnxToIR(const std::string& onnx_path) {
@@ -143,17 +139,14 @@ std::pair<std::string, std::string> YoloPoseInfer::convertOnnxToIR(const std::st
     return {xml_path, bin_path};
 }
 
-// 执行一次确定 batch 的推理，返回 bs 个 PoseDetection vector
-std::vector<std::vector<PoseDetection>> YoloPoseInfer::inferBatch(
+// 执行一次确定 batch 的推理，返回该 batch 的输出张量
+std::shared_ptr<ov::Tensor> YoloPoseInfer::inferBatch(
     const std::vector<const cv::Mat*>& preprocessed_imgs,
-    int batch_idx,
-    const std::vector<int>& orig_w_list,
-    const std::vector<int>& orig_h_list,
-    float conf_threshold) {
+    int batch_idx) {
     int bs = batch_idx + 1;  // batch_idx 0 → batch=1
     if (bs != static_cast<int>(preprocessed_imgs.size())) {
         std::cerr << "[ERROR] inferBatch: input size mismatch" << std::endl;
-        return {};
+        return nullptr;
     }
 
     size_t single_img_size = (size_t)INPUT_HEIGHT * INPUT_WIDTH * 3;
@@ -172,19 +165,74 @@ std::vector<std::vector<PoseDetection>> YoloPoseInfer::inferBatch(
     request.set_input_tensor(input_tensor);
     request.infer();
 
-    ov::Tensor output_tensor = request.get_output_tensor();
-    auto shape = output_tensor.get_shape();
-    if (shape.size() != 3 || shape[0] != (size_t)bs) {
-        std::cerr << "[ERROR] Unexpected output shape!" << std::endl;
+    return std::make_shared<ov::Tensor>(request.get_output_tensor());
+}
+
+std::vector<InferenceOutput> YoloPoseInfer::runInference(
+    const std::vector<const cv::Mat*>& preprocessed_imgs) {
+    std::vector<InferenceOutput> results;
+    size_t total = preprocessed_imgs.size();
+    if (total == 0)
+        return results;
+
+    results.reserve(total);
+
+    // 贪心拆分为最优 batch 组合：尽量用 max_batch_，剩余部分取最大可能的 batch
+    size_t cursor = 0;
+    while (cursor < total) {
+        size_t remaining = total - cursor;
+        int take = static_cast<int>(std::min(remaining, (size_t)max_batch_));
+
+        std::vector<const cv::Mat*> batch;
+        batch.reserve(take);
+        for (int i = 0; i < take; ++i)
+            batch.push_back(preprocessed_imgs[cursor + i]);
+
+        auto tensor = inferBatch(batch, take - 1);
+        for (int i = 0; i < take; ++i)
+            results.emplace_back(tensor, i);
+
+        cursor += take;
+    }
+
+    return results;
+}
+
+YoloPosePostprocessor::YoloPosePostprocessor(bool manual_nms, int num_threads)
+    : manual_nms_(manual_nms), pool_(num_threads) {}
+
+void YoloPosePostprocessor::postprocessBatch(
+    const std::vector<std::shared_ptr<ov::Tensor>>& tensors,
+    const std::vector<int>& batch_indices,
+    const std::vector<int>& orig_ws,
+    const std::vector<int>& orig_hs,
+    float conf_threshold,
+    std::vector<std::vector<PoseDetection>>& out) {
+    int n = (int)tensors.size();
+    out.resize(n);
+    pool_.run_parallel(n, [&](int i) {
+        out[i] = postprocess(tensors[i], batch_indices[i], orig_ws[i], orig_hs[i], conf_threshold);
+    });
+}
+
+std::vector<PoseDetection> YoloPosePostprocessor::postprocess(
+    const std::shared_ptr<ov::Tensor>& output_tensor,
+    int batch_index,
+    int orig_w,
+    int orig_h,
+    float conf_threshold) {
+    if (!output_tensor)
+        return {};
+
+    auto shape = output_tensor->get_shape();
+    if (shape.size() != 3 || batch_index < 0 || (size_t)batch_index >= shape[0]) {
+        std::cerr << "[ERROR] postprocess: invalid tensor shape or batch_index" << std::endl;
         return {};
     }
 
-    float* data = output_tensor.data<float>();
+    float* data = output_tensor->data<float>();
     int dim1 = (int)shape[1];
     int dim2 = (int)shape[2];
-
-    std::vector<std::vector<PoseDetection>> per_image_results;
-    per_image_results.reserve(bs);
 
     if (manual_nms_) {
         // 无 NMS 导出的原始输出: (bs, RAW_OUTPUT_DIM, num_anchors)，通道优先
@@ -194,12 +242,8 @@ std::vector<std::vector<PoseDetection>> YoloPoseInfer::inferBatch(
             return {};
         }
         int num_anchors = dim2;
-        for (int i = 0; i < bs; ++i) {
-            float* batch_data = data + i * RAW_OUTPUT_DIM * num_anchors;
-            per_image_results.push_back(postprocessRaw(batch_data, num_anchors,
-                                                       orig_w_list[i], orig_h_list[i],
-                                                       conf_threshold));
-        }
+        float* batch_data = data + batch_index * RAW_OUTPUT_DIM * num_anchors;
+        return postprocessRaw(batch_data, num_anchors, orig_w, orig_h, conf_threshold);
     } else {
         // NMS 已内嵌的输出: (bs, num_dets, OUTPUT_DIM)
         if (dim2 != OUTPUT_DIM) {
@@ -208,60 +252,14 @@ std::vector<std::vector<PoseDetection>> YoloPoseInfer::inferBatch(
             return {};
         }
         int num_dets = dim1;
-        for (int i = 0; i < bs; ++i) {
-            float* batch_data = data + i * num_dets * OUTPUT_DIM;
-            per_image_results.push_back(postprocess(batch_data, num_dets,
-                                                    orig_w_list[i], orig_h_list[i],
-                                                    conf_threshold));
-        }
+        float* batch_data = data + batch_index * num_dets * OUTPUT_DIM;
+        return postprocessNms(batch_data, num_dets, orig_w, orig_h, conf_threshold);
     }
-    return per_image_results;
 }
 
-std::vector<std::vector<PoseDetection>> YoloPoseInfer::runInference(
-    const std::vector<const cv::Mat*>& preprocessed_imgs,
-    const std::vector<int>& orig_ws,
-    const std::vector<int>& orig_hs,
-    float conf_threshold) {
-    std::vector<std::vector<PoseDetection>> all_results;
-    size_t total = preprocessed_imgs.size();
-    if (total == 0)
-        return all_results;
-
-    all_results.reserve(total);
-
-    // 贪心拆分为最优 batch 组合：尽量用 max_batch_，剩余部分取最大可能的 batch
-    size_t cursor = 0;
-    while (cursor < total) {
-        size_t remaining = total - cursor;
-        int take = static_cast<int>(std::min(remaining, (size_t)max_batch_));
-
-        std::vector<const cv::Mat*> batch;
-        std::vector<int> batch_orig_ws, batch_orig_hs;
-        batch.reserve(take);
-        batch_orig_ws.reserve(take);
-        batch_orig_hs.reserve(take);
-        for (int i = 0; i < take; ++i) {
-            batch.push_back(preprocessed_imgs[cursor + i]);
-            batch_orig_ws.push_back(orig_ws[cursor + i]);
-            batch_orig_hs.push_back(orig_hs[cursor + i]);
-        }
-
-        auto batch_results = inferBatch(batch, take - 1,
-                                        batch_orig_ws, batch_orig_hs,
-                                        conf_threshold);
-        for (auto& dets : batch_results)
-            all_results.push_back(std::move(dets));
-
-        cursor += take;
-    }
-
-    return all_results;
-}
-
-std::vector<PoseDetection> YoloPoseInfer::postprocess(const float* data, int num_dets,
-                                                        int orig_w, int orig_h,
-                                                        float conf_threshold) {
+std::vector<PoseDetection> YoloPosePostprocessor::postprocessNms(const float* data, int num_dets,
+                                                                  int orig_w, int orig_h,
+                                                                  float conf_threshold) {
     std::vector<PoseDetection> detections;
     float scale_x = (float)orig_w / INPUT_WIDTH;
     float scale_y = (float)orig_h / INPUT_HEIGHT;
@@ -295,9 +293,9 @@ std::vector<PoseDetection> YoloPoseInfer::postprocess(const float* data, int num
     return detections;
 }
 
-std::vector<PoseDetection> YoloPoseInfer::postprocessRaw(const float* data, int num_anchors,
-                                                         int orig_w, int orig_h,
-                                                         float conf_threshold) {
+std::vector<PoseDetection> YoloPosePostprocessor::postprocessRaw(const float* data, int num_anchors,
+                                                                 int orig_w, int orig_h,
+                                                                 float conf_threshold) {
     // data 布局 (RAW_OUTPUT_DIM, num_anchors)，通道优先：
     //   [0:4]              box (cx, cy, w, h)，已是 512 空间像素坐标
     //   [4:4+NUM_CLASSES]  类别分数（已 sigmoid）

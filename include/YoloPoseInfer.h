@@ -7,6 +7,7 @@
 #include <vector>
 #include <string>
 #include <utility>
+#include <memory>
 
 struct PoseDetection {
     cv::Rect2f rect;                 // 边界框 (x, y, width, height) 基于原图尺寸
@@ -27,6 +28,9 @@ constexpr int NUM_CLASSES   = 8;   // 类别数（当前模型 8 分类）
 constexpr int OUTPUT_DIM    = 6 + NUM_KEYPOINTS * 3;
 constexpr int RAW_OUTPUT_DIM = 4 + NUM_CLASSES + NUM_KEYPOINTS * 3;  // 无 NMS 导出的原始输出通道数 (108)
 
+// ---- 推理输出：一个 batch 的输出张量 + 该图在此 batch 中的索引 ----
+using InferenceOutput = std::pair<std::shared_ptr<ov::Tensor>, int>;
+
 // ==========================================================================
 // YoloPosePreprocessor – 批量预处理（多线程 resize）
 // ==========================================================================
@@ -46,6 +50,43 @@ private:
 };
 
 // ==========================================================================
+// YoloPosePostprocessor – 后处理（输出张量 → PoseDetection）
+// ==========================================================================
+class YoloPosePostprocessor {
+public:
+    /// @param manual_nms  true: 模型为无 NMS 的原始输出，需手动 NMS；false: NMS 已内嵌
+    /// @param num_threads 线程池线程数，0 = 自动
+    explicit YoloPosePostprocessor(bool manual_nms = false, int num_threads = 0);
+
+    /// 处理单个推理输出（一个 batch 张量 + 该图在 batch 中的索引）
+    /// @return 该图的所有检测结果（坐标已缩放到原图尺寸）
+    std::vector<PoseDetection> postprocess(const std::shared_ptr<ov::Tensor>& output_tensor,
+                                           int batch_index,
+                                           int orig_w,
+                                           int orig_h,
+                                           float conf_threshold);
+
+    /// 批量并行后处理（多线程）
+    /// @param out 输出，out[i] 为第 i 个输入图对应的检测结果
+    void postprocessBatch(const std::vector<std::shared_ptr<ov::Tensor>>& tensors,
+                          const std::vector<int>& batch_indices,
+                          const std::vector<int>& orig_ws,
+                          const std::vector<int>& orig_hs,
+                          float conf_threshold,
+                          std::vector<std::vector<PoseDetection>>& out);
+
+private:
+    bool manual_nms_;
+    TaskPool pool_;
+
+    std::vector<PoseDetection> postprocessNms(const float* data, int num_dets,
+                                              int orig_w, int orig_h, float conf_threshold);
+
+    std::vector<PoseDetection> postprocessRaw(const float* data, int num_anchors,
+                                              int orig_w, int orig_h, float conf_threshold);
+};
+
+// ==========================================================================
 // YoloPoseInfer – 推理（接收已预处理的图像）
 // ==========================================================================
 class YoloPoseInfer {
@@ -53,29 +94,21 @@ public:
     YoloPoseInfer(const std::string& model_path_xml,
                   const std::string& model_path_bin,
                   const std::string& device,
-                  int max_batch = 4,
-                  bool manual_nms = false);
+                  int max_batch = 4);
 
     YoloPoseInfer(const std::string& model_path_onnx,
                   const std::string& device,
-                  int max_batch = 4,
-                  bool manual_nms = false);
+                  int max_batch = 4);
 
     /// 主推理接口：接收已预处理（resize 到 INPUT_WIDTH×INPUT_HEIGHT）的图像指针向量
     /// @param preprocessed_imgs  已预处理的图像指针 (尺寸统一为 INPUT_WIDTH×INPUT_HEIGHT)
-    /// @param orig_ws            各原始图像的宽度 (用于后处理坐标缩放)
-    /// @param orig_hs            各原始图像的高度 (用于后处理坐标缩放)
-    /// @param conf_threshold     置信度阈值
-    std::vector<std::vector<PoseDetection>> runInference(
-        const std::vector<const cv::Mat*>& preprocessed_imgs,
-        const std::vector<int>& orig_ws,
-        const std::vector<int>& orig_hs,
-        float conf_threshold = 0.5f);
+    /// @return 每个输入图对应一个 InferenceOutput（同一 batch 共享同一张量）
+    std::vector<InferenceOutput> runInference(
+        const std::vector<const cv::Mat*>& preprocessed_imgs);
 
 private:
     ov::Core core;
     int max_batch_;
-    bool manual_nms_ = false;   // true: 模型为无 NMS 的原始输出，需要手动 NMS
     // index i 对应 batch_size = i+1
     std::vector<ov::CompiledModel> compiled_models_;
     std::vector<ov::InferRequest> infer_requests_;
@@ -83,28 +116,14 @@ private:
     void init(const std::string& model_path_xml,
               const std::string& model_path_bin,
               const std::string& device,
-              int max_batch,
-              bool manual_nms);
+              int max_batch);
 
     static std::pair<std::string, std::string> convertOnnxToIR(const std::string& onnx_path);
 
-    std::vector<PoseDetection> postprocess(const float* data, int num_dets,
-                                            int orig_w, int orig_h,
-                                            float conf_threshold);
-
-    /// 手动 NMS 后处理（无 NMS 导出的原始输出）
-    /// @param data 布局 (RAW_OUTPUT_DIM, num_anchors) 通道优先
-    std::vector<PoseDetection> postprocessRaw(const float* data, int num_anchors,
-                                               int orig_w, int orig_h,
-                                               float conf_threshold);
-
-    /// 执行单次批量推理（图像已预处理）
-    std::vector<std::vector<PoseDetection>> inferBatch(
+    /// 执行单次确定 batch 的推理，返回该 batch 的输出张量
+    std::shared_ptr<ov::Tensor> inferBatch(
         const std::vector<const cv::Mat*>& preprocessed_imgs,
-        int batch_idx,
-        const std::vector<int>& orig_w_list,
-        const std::vector<int>& orig_h_list,
-        float conf_threshold);
+        int batch_idx);
 };
 
 } // namespace YoloPose
