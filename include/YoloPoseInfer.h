@@ -19,11 +19,13 @@ struct PoseDetection {
 namespace YoloPose {
 
 // ---- 共享参数 ----
-constexpr int INPUT_WIDTH   = 640;
-constexpr int INPUT_HEIGHT  = 640;
+constexpr int INPUT_WIDTH   = 512;
+constexpr int INPUT_HEIGHT  = 512;
 constexpr int MAX_DET       = 300;
 constexpr int NUM_KEYPOINTS = 32;
+constexpr int NUM_CLASSES   = 8;   // 类别数（当前模型 8 分类）
 constexpr int OUTPUT_DIM    = 6 + NUM_KEYPOINTS * 3;
+constexpr int RAW_OUTPUT_DIM = 4 + NUM_CLASSES + NUM_KEYPOINTS * 3;  // 无 NMS 导出的原始输出通道数 (108)
 
 // ==========================================================================
 // YoloPosePreprocessor – 批量预处理（多线程 resize）
@@ -51,11 +53,13 @@ public:
     YoloPoseInfer(const std::string& model_path_xml,
                   const std::string& model_path_bin,
                   const std::string& device,
-                  int max_batch = 4);
+                  int max_batch = 4,
+                  bool manual_nms = false);
 
     YoloPoseInfer(const std::string& model_path_onnx,
                   const std::string& device,
-                  int max_batch = 4);
+                  int max_batch = 4,
+                  bool manual_nms = false);
 
     /// 主推理接口：接收已预处理（resize 到 INPUT_WIDTH×INPUT_HEIGHT）的图像指针向量
     /// @param preprocessed_imgs  已预处理的图像指针 (尺寸统一为 INPUT_WIDTH×INPUT_HEIGHT)
@@ -71,6 +75,7 @@ public:
 private:
     ov::Core core;
     int max_batch_;
+    bool manual_nms_ = false;   // true: 模型为无 NMS 的原始输出，需要手动 NMS
     // index i 对应 batch_size = i+1
     std::vector<ov::CompiledModel> compiled_models_;
     std::vector<ov::InferRequest> infer_requests_;
@@ -78,13 +83,20 @@ private:
     void init(const std::string& model_path_xml,
               const std::string& model_path_bin,
               const std::string& device,
-              int max_batch);
+              int max_batch,
+              bool manual_nms);
 
     static std::pair<std::string, std::string> convertOnnxToIR(const std::string& onnx_path);
 
     std::vector<PoseDetection> postprocess(const float* data, int num_dets,
                                             int orig_w, int orig_h,
                                             float conf_threshold);
+
+    /// 手动 NMS 后处理（无 NMS 导出的原始输出）
+    /// @param data 布局 (RAW_OUTPUT_DIM, num_anchors) 通道优先
+    std::vector<PoseDetection> postprocessRaw(const float* data, int num_anchors,
+                                               int orig_w, int orig_h,
+                                               float conf_threshold);
 
     /// 执行单次批量推理（图像已预处理）
     std::vector<std::vector<PoseDetection>> inferBatch(

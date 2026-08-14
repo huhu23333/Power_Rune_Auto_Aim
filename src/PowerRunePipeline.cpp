@@ -5,7 +5,7 @@
 
 // ==================== 模型路径（基于项目根目录自动解析）====================
 static const std::string getModelPath() {
-    static const std::string path = PathResolver::resolvePath("Model/power_rune.onnx");
+    static const std::string path = PathResolver::resolvePath("Model/SECDO-plussmall.onnx");
     return path;
 }
 
@@ -32,15 +32,15 @@ PowerRunePipeline::PowerRunePipeline(const std::array<int, NUM_QUEUES>& queue_ma
 {
     const std::string model_path = getModelPath();
     // 初始化 YoloPoseInfer
-    if (FILE* f = fopen(model_path.c_str(), "r")) {
-        fclose(f);
-    } else {
-        std::cerr << "[ERROR] ONNX model not found: " << model_path << std::endl;
-        throw "ONNX model not found";
-    }
     std::string device = "GPU";
     float local_conf = 0.5f;
-    s2_.infer_p = std::make_unique<YoloPose::YoloPoseInfer>(model_path, device);
+    const bool kManualNms = true;  // 当前模型为无 NMS 导出的原始输出，需要手动 NMS
+    if (model_path.size() >= 4 && model_path.substr(model_path.size() - 4) == ".xml") {
+        std::string bin_path = model_path.substr(0, model_path.size() - 4) + ".bin";
+        s2_.infer_p = std::make_unique<YoloPose::YoloPoseInfer>(model_path, bin_path, device, 4, kManualNms);
+    } else {
+        s2_.infer_p = std::make_unique<YoloPose::YoloPoseInfer>(model_path, device, 4, kManualNms);
+    }
     std::cout << "========================================" << std::endl;
     std::cout << "YOLO-pose Model" << std::endl;
     std::cout << "----------------------------------------" << std::endl;

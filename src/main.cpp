@@ -15,6 +15,14 @@
 #include <thread>
 #include <atomic>
 
+
+// ── backward-cpp 崩溃堆栈回溯 ──
+#include "backward.hpp"
+namespace {
+backward::SignalHandling sh;  // 自动捕获 SIGSEGV/SIGABRT 等信号并打印堆栈
+}
+
+
 static void printUsage(const char* prog_name) {
     std::cout << "Usage:" << std::endl;
     std::cout << "  " << prog_name << "                                     Default video mode (demo video)" << std::endl;
@@ -132,7 +140,7 @@ int main(int argc, char** argv) {
             // 等待指定延迟
             float delay_s = input_mode->getFrameDelay() - 
                 std::chrono::duration<float>(std::chrono::steady_clock::now() - time_for_delay).count();
-            int delay_us = static_cast<int>(delay_s * 1e6);
+            int delay_us = 0;static_cast<int>(delay_s * 1e6);
             if (delay_us > 0) {
                 std::this_thread::sleep_for(std::chrono::microseconds(delay_us));
             }

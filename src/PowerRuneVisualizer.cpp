@@ -55,7 +55,9 @@ void PowerRuneVisualizer::render(Mat& image,
                                   const CoordinateTransform& coordinate_transform,
                                   const PowerRunePoseSolver& pose_solver) const {
     // 1. 绘制检测框
-    // drawDetections(image, data.detection.detections);
+    drawDetections(image, data.detection.detections);
+
+    return;
 
     // 2. 绘制世界坐标和欧拉角文字
     string label = format("%.3f   %.3f   %.3f", data.raw_pose.world_pos[0], data.raw_pose.world_pos[1], data.raw_pose.world_pos[2]);
