@@ -6,7 +6,7 @@ MODEL_DIR = os.path.join(
 )
 # 加载训练好的模型
 input_pt_name = "best.pt"   # 替换为您的 .pt 文件路径
-output_model_name = "SECDO-plussmall.onnx"
+output_model_name = "power_rune.onnx"
 assert os.path.exists(os.path.join(MODEL_DIR, input_pt_name)) or os.path.exists(os.path.join(MODEL_DIR, output_model_name.replace(".onnx", ".pt")))
 remove_path_list = [
     os.path.join(MODEL_DIR, output_model_name),
@@ -37,7 +37,7 @@ success = model.export(
     half=False,
     dynamic=True,
     simplify=True,
-    opset=16,           # 使用 opset 11
+    opset=11,           # 使用 opset 11
     int8=False,
     nms=False,          # yolo26不导出 NMS
     agnostic_nms=False,

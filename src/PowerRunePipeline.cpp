@@ -14,9 +14,9 @@ struct ModelConfig {
 
 static const ModelConfig& getModelConfig() {
     static const ModelConfig config{
-        PathResolver::resolvePath("Model/SECDO-plussmall.onnx"),
+        PathResolver::resolvePath("Model/power_rune.onnx"),
         "GPU",
-        true,
+        false,
         0.5f,
         4,
     };
