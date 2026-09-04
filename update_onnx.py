@@ -33,7 +33,7 @@ cv2.waitKey(0)
 # 导出 ONNX，使用静态形状、opset=11
 success = model.export(
     format="onnx",
-    imgsz=512,
+    imgsz=640,
     half=False,
     dynamic=True,
     simplify=True,
